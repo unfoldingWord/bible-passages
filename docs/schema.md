@@ -730,13 +730,15 @@ every test run until they exist.
 6. **Translation**: the selection procedure, the two model IDs and the
    choice rule are decided: measure Gemini and Claude on Titus, then choose
    quality first ([decisions/0002](decisions/0002-measure-translation-models.md)).
-   Still open: how key-term consistency is checked across a book and a
-   language. Owner: the maintainer. Decide by: 29 Nov 2026 (end of
-   Sprint 3).
-7. **Review viewer**: the request asks for a visual way to review the dataset
-   that can push versioned updates back to this repo. Its form and how it
-   writes back (a PR per change, never a push to `main`) are open. Owner:
-   the maintainer. Decide by: 29 Nov 2026 (end of Sprint 3).
+   Key-term consistency: decided: the checking model gets each title's key
+   terms from its book's glossary, and a build check requires one headword
+   per Translation Words article per language across all books
+   ([decisions/0011](decisions/0011-metadata-format-key-terms-review.md)).
+7. **Review viewer**: decided: review pages, one per review task, with
+   `scripts/review/apply.ts` turning each reviewer's export into one PR,
+   never a push to `main`. To be revisited with the content team for the
+   Q1 2027 read-through
+   ([decisions/0011](decisions/0011-metadata-format-key-terms-review.md)).
 8. **Authoritative chunk source**: decided for v0.1.0: the UFW chunk files
    ([decisions/0007](decisions/0007-v0.1.0-keys-on-ufw-chunks.md)). Still
    open: the content team's ruling on the 1,184 places where they and ULT's
@@ -752,7 +754,9 @@ every test run until they exist.
     other metadata already in the pinned inputs that needs no new writing
     ([decisions/0003](decisions/0003-v0.1-scope-and-titles.md)). It ships in
     v0.1.x, not v0.1.0
-    ([decisions/0009](decisions/0009-metadata-to-v0.1.x-package-id.md)).
+    ([decisions/0009](decisions/0009-metadata-to-v0.1.x-package-id.md)), in
+    its own file per book, `dist/metadata/<BOOK>.json`
+    ([decisions/0011](decisions/0011-metadata-format-key-terms-review.md)).
 12. **Single-segment pericopes**: decided: reuse the pericope title, 16,523
     English titles ([decisions/0003](decisions/0003-v0.1-scope-and-titles.md)).
 13. **Spanish language tag**: decided: `es-419`
