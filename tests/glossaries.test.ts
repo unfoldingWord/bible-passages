@@ -395,17 +395,9 @@ describe("book lists", () => {
     const all = ALL_BOOKS.map(([b]) => b);
     expect(TWL_UNRELEASED.every((b) => all.includes(b))).toBe(true);
     expect(TWL_BOOKS).toEqual(all.filter((b) => !TWL_UNRELEASED.includes(b)));
-    // As measured in en_twl v91's git tree (docs/scoping/glossaries.md).
-    expect(TWL_BOOKS).toHaveLength(59);
-    expect(TWL_UNRELEASED).toEqual([
-      "NUM",
-      "1CH",
-      "2CH",
-      "ECC",
-      "ISA",
-      "JER",
-      "EZK",
-    ]);
+    // As measured in en_twl v93's file listing (Door43 API, 2026-12-15).
+    expect(TWL_BOOKS).toHaveLength(62);
+    expect(TWL_UNRELEASED).toEqual(["1CH", "ISA", "JER", "EZK"]);
   });
 
   it("builds glossaries only for books the TWL release has", () => {
@@ -423,7 +415,7 @@ describe("absent lists", () => {
     }
   );
 
-  it("has the lengths measured on 2026-10-29", () => {
+  it("has the lengths measured on 2026-12-15", () => {
     // A tripwire: CI does not run the pin script that re-derives the lists,
     // so a dropped or added line must also change this table on purpose.
     // docs/scoping/glossaries.md, "Every book".
@@ -432,20 +424,20 @@ describe("absent lists", () => {
     ).toEqual({
       en: 1,
       ar: 5,
-      "es-419": 39,
-      fr: 69,
-      hi: 41,
+      "es-419": 40,
+      fr: 70,
+      hi: 42,
       id: 243,
-      "pt-BR": 70,
-      ru: 41,
-      sw: 41,
+      "pt-BR": 71,
+      ru: 42,
+      sw: 42,
     });
   });
 
-  it("has the lists measured on 2026-10-29, each in its language", () => {
-    // Lengths miss two lists of one length swapped (hi, ru and sw have 41
+  it("has the lists measured on 2026-12-15, each in its language", () => {
+    // Lengths miss two lists of one length swapped (hi, ru and sw have 42
     // each), so each list is also checked by its SHA-256 (the articles
-    // joined by newlines). hi and ru lack the same 41 articles.
+    // joined by newlines). hi and ru lack the same 42 articles.
     const digest = (list: readonly string[]) =>
       createHash("sha256").update(list.join("\n")).digest("hex");
     expect(
@@ -454,14 +446,14 @@ describe("absent lists", () => {
       en: "c6d07fe737584b13ed3c11987bc5ad7211f2d3777cab399d500acfaf8382ffc2",
       ar: "9a9bb21e99e474999cd1a38c00e77277c7ba118101b82708c2f3f9c1c2c18859",
       "es-419":
-        "eee963d599bda91a1189e966f2a929b36ec9c15fd471f8721b70204d0da8454c",
-      fr: "791dd7017a0134d2259a8cf9e5e36ede886a7843337e53f3415dafda400e652c",
-      hi: "3c0a9a43ade5e4a60e41c6ef2f1d91315217e7c11db05c2867ac926cea1daa08",
+        "04b15c8c1e53022ae68a03a609a3229f5a2d664e6ba51dcac57618306b3ae3e0",
+      fr: "8f8e2cfcca7c3d16afe8fcdcbc994f7ef0b6534871c1cc516b0a786f2d3d7a7e",
+      hi: "44f382380b0f3960914df43a33ff0c6eed02599b46971293754716dc5017a8fd",
       id: "f52fc46dc6ab5ca234a56323e732e23ec07b1088874c465f1367d34a8f84ab58",
       "pt-BR":
-        "24668a0ea30a70e2c0cb6a50fd65108a7e1c4114925d454bb609c8820bfa3bc1",
-      ru: "3c0a9a43ade5e4a60e41c6ef2f1d91315217e7c11db05c2867ac926cea1daa08",
-      sw: "1a0e7e94978497d4e347f57075086d791589b9e96e50591e2240b2b2fda0da61",
+        "acb46b017ad9d0f03d86bba2b74fba85b278b0c7302bb01b73cab38d20045a37",
+      ru: "44f382380b0f3960914df43a33ff0c6eed02599b46971293754716dc5017a8fd",
+      sw: "91e5d388298a030aaddc1fd2dcab1979c6611c6152507e3c5d761180f58284e1",
     });
   });
 

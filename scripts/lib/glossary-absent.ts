@@ -1,6 +1,6 @@
-// The Translation Words articles that en_twl v91 links from some book but a
+// The Translation Words articles that en_twl v93 links from some book but a
 // language's pinned tW release does not have, measured over every book that
-// release publishes (TWL_BOOKS) on 2026-10-29 from each release's git tree.
+// release publishes (TWL_BOOKS) on 2026-12-15 from each release's git tree.
 // A release fact, not a per-book one: a linked article in this list is a
 // `no-article` gap in every book that links it. scripts/data/pin-glossaries.ts
 // re-derives the list and refuses to pin if the two disagree.
@@ -25,6 +25,7 @@ export const ABSENT = {
     "names/anak",
     "names/bilhah",
     "names/heshbon",
+    "names/nephils",
     "names/og",
     "names/rapha",
     "names/seir",
@@ -70,6 +71,7 @@ export const ABSENT = {
     "names/heshbon",
     "names/kidronvalley",
     "names/maacah",
+    "names/nephils",
     "names/og",
     "names/paddanaram",
     "names/peor",
@@ -138,6 +140,7 @@ export const ABSENT = {
     "names/anak",
     "names/bilhah",
     "names/heshbon",
+    "names/nephils",
     "names/og",
     "names/rapha",
     "names/seir",
@@ -432,6 +435,7 @@ export const ABSENT = {
     "names/anak",
     "names/bilhah",
     "names/heshbon",
+    "names/nephils",
     "names/og",
     "names/rapha",
     "names/seir",
@@ -498,6 +502,7 @@ export const ABSENT = {
     "names/anak",
     "names/bilhah",
     "names/heshbon",
+    "names/nephils",
     "names/og",
     "names/rapha",
     "names/seir",
@@ -541,6 +546,7 @@ export const ABSENT = {
     "names/anak",
     "names/bilhah",
     "names/heshbon",
+    "names/nephils",
     "names/og",
     "names/rapha",
     "names/seir",
