@@ -34,24 +34,16 @@ export type TwRepo = {
 /** The TWL every language uses: its links are keyed to the Greek and Hebrew. */
 export const TWL = {
   repo: "unfoldingWord/en_twl",
-  release: "v91",
-  commit: "7cbb3419f79780ce84b92ad7d42bd476cc5d8a64",
+  release: "v93",
+  commit: "6b1d9e506a5eb04df3e34b73f7479d848c156919",
 };
 
 /**
- * Books the pinned TWL release has no file for: `en_twl` v91 publishes 59
- * books (its git tree, measured 2026-10-29). Each is a book-level gap: no
+ * Books the pinned TWL release has no file for: `en_twl` v93 publishes 62
+ * books (Door43 API listing, measured 2026-12-15). Each is a book-level gap: no
  * glossary until a release that has it is pinned.
  */
-export const TWL_UNRELEASED: readonly string[] = [
-  "NUM",
-  "1CH",
-  "2CH",
-  "ECC",
-  "ISA",
-  "JER",
-  "EZK",
-];
+export const TWL_UNRELEASED: readonly string[] = ["1CH", "ISA", "JER", "EZK"];
 
 /** The books the pinned TWL release has a file for, in canonical order. */
 export const TWL_BOOKS: readonly string[] = ALL_BOOKS.map(([b]) => b).filter(
@@ -63,7 +55,7 @@ export const TWL_BOOKS: readonly string[] = ALL_BOOKS.map(([b]) => b).filter(
  * each must be in TWL_BOOKS. Apart from BOOKS (scripts/lib/books.ts)
  * because a glossary needs only the book's Translation Word Links, not its
  * titles, which go one book at a time. Every book the TWL release has
- * (#30); the seven in TWL_UNRELEASED wait for a release (#57).
+ * (#30); the four in TWL_UNRELEASED wait for a release (#57).
  */
 export const GLOSSARY_BOOKS: readonly string[] = TWL_BOOKS;
 
@@ -72,8 +64,8 @@ export const TW: TwRepo[] = [
     language: "en",
     door43: "en",
     repo: "unfoldingWord/en_tw",
-    release: "v91",
-    commit: "ff5b3852c27c3a0d01b109e482eb26047dcd20e2",
+    release: "v93",
+    commit: "53753e2288634c04bc3bcdb49c0d7831882cb548",
     absent: ABSENT.en,
   },
   {
