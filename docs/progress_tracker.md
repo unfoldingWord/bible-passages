@@ -4,6 +4,51 @@ Newest first. One entry per working session.
 
 ---
 
+## 2026-12-16: maintainer decisions (ADR 0011); en_twl and en_tw v93; Dependabot bundled (23 Nov to 16 Dec)
+
+### Shipped
+
+| What                                                                                                                                                                                | Evidence                      |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| Vendored tC Mobile checker updated to tc-mobile `develop` `94430f3` (23 Nov)                                                                                                        | #290, `5c13963` (closes #287) |
+| prettier 3.10.1 and vitest 5.1.0, with the reformat (23 Nov)                                                                                                                        | #292, `6cef2f5` (closes #291) |
+| Dependabot #296 and #297 bundled: setup-node 7.2.0, @types/node 22.20.7, prettier 3.10.2, vitest 5.1.2                                                                              | #300 (closes #299)            |
+| ADR 0011: metadata in `dist/metadata/<BOOK>.json`, key terms as built, figure names only where they exist, empty figure set for books without notes; open decisions 6 and 7 settled | #298, `bee5a9c`               |
+| `en_twl` and `en_tw` pinned at v93: glossaries for NUM, 2CH and ECC in 9 languages                                                                                                  | #302, `4de895e` (closes #301) |
+
+The maintainer gave a standing OK on 16 Dec: a PR that changes `data/`, `scripts/`, `tests/` or `.github/` may merge when both bench lenses are clean at its head and CI is green; a docs-only PR may merge on green CI. #302 and #298 merged under it.
+
+### Measured
+
+- **Door43 releases** (API listings, 15 Dec): `en_tn`, `en_twl`, `en_tw` and `en_ta` released v93 on 8 Dec. `en_tn` and `en_twl` v93 have 62 books: they add NUM, 2CH and ECC and still lack 1CH, ISA, JER and EZK.
+- **#302 against `main` `8db2a83`** (separate scripts): 8,092 → 8,098 pins (6 added, 0 removed); 996 moved to the v93 commit, 45 of them with new bytes (32 OT TWL files, 13 English tW articles). 27 new glossary files. 4 English headwords reworded by v93 (`names/maacah`, `names/negev`, `names/saltsea`, `other/cherubim`); 2 new links (`LEV other/oil`, `GEN names/nephils`); `names/nephils` absent in es-419, fr, hi, pt-BR, ru and sw. `dist/` unchanged. `npm run verify`: 11,883 passed, 2 todo. The bench's Codex lens re-derived the pins, absent lists and headwords independently: clean.
+- **tC Mobile** (15 Dec): tc-mobile `develop` `81a1fdf` has not changed the template format since 11 Nov; there is no metadata field. #1459 has had no reply since 20 Nov.
+- **Review pages** (16 Dec): #207 has 1 of 9 cards answered (6 Nov). The #64 blind Titus page has no answers newer than 3 Nov.
+
+### Decisions (maintainer, 15 Dec)
+
+- Metadata questions 1, 2, 4 and 5 and open decisions 6 and 7: ADR 0011.
+- #207: the maintainer answers the 9 cards as the sample check.
+- #64: ask the content team for one es-419 or French reviewer (Hindi and pt-BR are in), together with the #4 ruling. Drafted for the maintainer to post.
+- Door43 v93: its own PR before the metadata build (done, #302).
+- Dependabot: bundled into one PR with an issue.
+
+### Open
+
+- **#207:** the 9 cards, by the maintainer.
+- **#64, #4:** the content-team ask, for the maintainer to post on Zulip.
+- **#44 question 3** (literary form, parallels, difficulty): the requirements owner; a message is drafted.
+- **#303:** a new Dependabot PR (`@types/node` 22.20.8), to bundle next session.
+- **Sprint 3 milestone** (due 29 Nov) still has #230, #207 and #14 open; no Sprint 4 milestone exists yet.
+- **Sprint status (16 Dec):**
+  1. Current work: v0.1.x metadata; sources on v93.
+  2. Verified change since 20 Nov: ADR 0011 merged, v93 pins merged, checker and dependencies current.
+  3. The one constraint: people's answers (#207 cards, an es-419 or French reviewer for #64), owned by the maintainer.
+  4. Next milestone: `dist/metadata/TIT.json` built and checked by a person, if the build passes its checks and the bench.
+  5. Release stage: v0.1.0 released; v0.1.x in progress.
+
+---
+
 ## 2026-11-20: v0.1.0 released; ADR 0010; checker and dependency PRs (16 and 20 Nov)
 
 ### Shipped
