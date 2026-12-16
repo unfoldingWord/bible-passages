@@ -493,6 +493,10 @@ figure names per language after question 4.
 
 ### Questions for the maintainer
 
+Answered on 15 Dec 2026: questions 1, 2, 4 and 5 as proposed
+([ADR 0011](../decisions/0011-metadata-format-key-terms-review.md)).
+Question 3 is still open with the requirements owner on #44.
+
 1. **Where does metadata ship?** Proposed: its own file per book,
    `dist/metadata/<BOOK>.json`, keyed by package id and span keys, not
    inside the tC Mobile packages (which have no field for it). Yes or no?
