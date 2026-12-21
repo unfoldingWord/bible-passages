@@ -686,10 +686,19 @@ describe("headwordConflicts", () => {
     for (const language of languages) {
       const words = all
         .filter((g) => g.language === language)
-        .flatMap((g) => Object.values(g.terms).map((t) => t.headword));
+        .flatMap((g) =>
+          Object.entries(g.terms).map(([article, t]) => ({
+            where: `${language} ${g.book} ${article}`,
+            w: t.headword as unknown,
+          }))
+        );
       expect(words.length, language).toBeGreaterThan(0);
-      for (const w of words)
-        expect(typeof w === "string" && w.trim() !== "", language).toBe(true);
+      // A failure names the book, the article and the value (#316).
+      for (const { where, w } of words)
+        expect(
+          typeof w === "string" && w.trim() !== "",
+          `${where}: ${JSON.stringify(w)}`
+        ).toBe(true);
     }
     expect(headwordConflicts(all)).toEqual([]);
   });
@@ -703,6 +712,24 @@ describe("headwordConflicts", () => {
       expect(() => headwordConflicts(bad(h)), String(h)).toThrow(
         "zh-Hans TIT kt/god: headword is not a non-empty string"
       );
+    // Padding is not blank: " God " is accepted, and differs from "God"
+    // rather than being trimmed into agreement (#316).
+    expect(
+      headwordConflicts([
+        {
+          language: "en",
+          book: "TIT",
+          terms: { "kt/god": { headword: " God " } },
+        },
+        {
+          language: "en",
+          book: "PHP",
+          terms: { "kt/god": { headword: "God" } },
+        },
+      ])
+    ).toEqual([
+      'en kt/god: 2 headwords across books: " God " (TIT); "God" (PHP)',
+    ]);
     // A term whose headword field was renamed.
     expect(() =>
       headwordConflicts([
