@@ -420,3 +420,40 @@ export async function buildGlossary(
     gaps,
   };
 }
+
+/**
+ * Where a language's glossaries disagree across books (ADR 0011 decision 5):
+ * for each language, every Translation Words article must have one headword
+ * in every book that links it. One message per language and article, naming
+ * each headword and the books that use it, sorted. Door43 headwords agree by
+ * construction (one tW list per language); the check is for AI-drafted
+ * glossaries, which are drafted per book.
+ */
+export function headwordConflicts(
+  glossaries: readonly {
+    language: string;
+    book: string;
+    terms: Record<string, { headword: string }>;
+  }[]
+): string[] {
+  const seen = new Map<string, Map<string, string[]>>();
+  for (const g of glossaries)
+    for (const [article, t] of Object.entries(g.terms)) {
+      const key = `${g.language}\u0000${article}`;
+      const byWord = seen.get(key) ?? new Map<string, string[]>();
+      byWord.set(t.headword, [...(byWord.get(t.headword) ?? []), g.book]);
+      seen.set(key, byWord);
+    }
+  return [...seen]
+    .filter(([, byWord]) => byWord.size > 1)
+    .map(([key, byWord]) => {
+      const [language, article] = key.split("\u0000") as [string, string];
+      const words = [...byWord]
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .map(
+          ([w, books]) => `${JSON.stringify(w)} (${books.sort().join(", ")})`
+        );
+      return `${language} ${article}: ${byWord.size} headwords across books: ${words.join("; ")}`;
+    })
+    .sort();
+}

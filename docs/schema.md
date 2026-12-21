@@ -704,6 +704,7 @@ Run on every PR (`npm test`):
 | `dist/` segment keys are the same as `data/`'s                                   | built     |
 | `data/` and `dist/` match a fresh build from the pinned sources (CI)             | built     |
 | No released key missing, moved or reused (against every `vX.Y.Z` release tag)    | built     |
+| One key-term headword per tW article per language, across books (ADR 0011)       | built     |
 | Every key titled in every language marked complete                               | not built |
 | Title length and script                                                          | not built |
 

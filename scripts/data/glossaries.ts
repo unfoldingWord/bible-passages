@@ -10,6 +10,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import {
   buildGlossary,
   GLOSSARY_BOOKS,
+  headwordConflicts,
   isGlossaryInput,
   parseTwl,
   TW,
@@ -142,6 +143,14 @@ if (existsSync(drafts)) {
       );
   }
 }
+
+// One headword per article per language across books (ADR 0011 decision 5),
+// checked before anything is deleted.
+const conflicts = headwordConflicts(built.map((b) => b.glossary));
+if (conflicts.length > 0)
+  throw new Error(
+    `key-term headwords disagree across books:\n${conflicts.join("\n")}`
+  );
 
 // Only what this script writes: every language directory under glossaries/,
 // so a language or book dropped from the build leaves no file behind.
