@@ -442,14 +442,18 @@ export function headwordConflicts(
     for (const [article, t] of Object.entries(g.terms)) {
       // A renamed or missing field must stop the check, not read as one
       // shared `undefined` that agrees with itself (#314).
-      const word: unknown = (t as { headword?: unknown }).headword;
-      if (typeof word !== "string" || word === "")
+      // A missing term or a blank headword stops it the same way.
+      const word: unknown =
+        t !== null && typeof t === "object"
+          ? (t as { headword?: unknown }).headword
+          : undefined;
+      if (typeof word !== "string" || word.trim() === "")
         throw new Error(
           `${g.language} ${g.book} ${article}: headword is not a non-empty string`
         );
       const key = `${g.language}\u0000${article}`;
       const byWord = seen.get(key) ?? new Map<string, string[]>();
-      byWord.set(t.headword, [...(byWord.get(t.headword) ?? []), g.book]);
+      byWord.set(word, [...(byWord.get(word) ?? []), g.book]);
       seen.set(key, byWord);
     }
   return [...seen]
