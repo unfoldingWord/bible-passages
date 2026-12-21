@@ -23,6 +23,7 @@ import {
   twUrl,
   type Glossary,
   type TwRepo,
+  headwordConflicts,
 } from "../scripts/lib/glossaries.ts";
 import { DRAFT_LANGUAGES } from "../scripts/lib/key-terms.ts";
 import { readSource, sources } from "../scripts/lib/sources.ts";
@@ -619,5 +620,62 @@ describe("data/glossaries", () => {
         expect(t.headword).not.toMatch(/[پچژکگی]/);
       }
     }
+  });
+});
+
+// ADR 0011 decision 5: one headword per Translation Words article per
+// language, across every book (#312).
+describe("headwordConflicts", () => {
+  const g = (
+    language: string,
+    book: string,
+    terms: Record<string, string>
+  ) => ({
+    language,
+    book,
+    terms: Object.fromEntries(
+      Object.entries(terms).map(([a, headword]) => [a, { headword }])
+    ),
+  });
+
+  it("passes the same headword in every book, and other languages apart", () => {
+    expect(
+      headwordConflicts([
+        g("zh-Hans", "TIT", { "kt/god": "神" }),
+        g("zh-Hans", "PHP", { "kt/god": "神", "kt/grace": "恩典" }),
+        g("hi", "TIT", { "kt/god": "परमेश्वर" }),
+      ])
+    ).toEqual([]);
+  });
+
+  it("names the language, the article and each headword with its books", () => {
+    expect(
+      headwordConflicts([
+        g("zh-Hans", "TIT", { "kt/god": "神", "kt/grace": "恩典" }),
+        g("zh-Hans", "PHP", { "kt/god": "上帝" }),
+        g("zh-Hans", "COL", { "kt/god": "神" }),
+        g("fr", "TIT", { "kt/grace": "grâce" }),
+        g("fr", "PHP", { "kt/grace": "Grâce" }),
+      ])
+    ).toEqual([
+      'fr kt/grace: 2 headwords across books: "Grâce" (PHP); "grâce" (TIT)',
+      'zh-Hans kt/god: 2 headwords across books: "上帝" (PHP); "神" (COL, TIT)',
+    ]);
+  });
+
+  it("finds none in the committed glossaries", () => {
+    const root = new URL("../data/glossaries/", import.meta.url);
+    const all = readdirSync(root).flatMap((lang) =>
+      readdirSync(new URL(`${lang}/`, root))
+        .filter((f) => f.endsWith(".json"))
+        .map(
+          (f) =>
+            JSON.parse(
+              readFileSync(new URL(`${lang}/${f}`, root), "utf8")
+            ) as Parameters<typeof headwordConflicts>[0][number]
+        )
+    );
+    expect(all.length).toBeGreaterThan(500);
+    expect(headwordConflicts(all)).toEqual([]);
   });
 });
