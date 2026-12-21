@@ -66,6 +66,138 @@ function table(
   );
 }
 
+// A dist/metadata/ beside release()'s packages, with one file per book.
+function metadata(
+  books: [book: string, fields?: Record<string, unknown>][]
+): string {
+  const dir = mkdtempSync(join(tmpdir(), "release-metadata-"));
+  for (const [book, fields = {}] of books)
+    writeFileSync(
+      join(dir, `${book}.json`),
+      JSON.stringify({
+        format: "bible-passages-metadata",
+        packageId: `bible-passages:${book}`,
+        version: "0.1.0",
+        bookCode: book,
+        source: { url: "x", revision: "v0.1.0" },
+        ...fields,
+      })
+    );
+  return dir;
+}
+
+// release() with a bookCode on each package, as dist.ts writes them.
+function releaseWithCodes(): string {
+  const dir = mkdtempSync(join(tmpdir(), "release-assets-"));
+  for (const book of ["TIT", "PHP"])
+    writeFileSync(
+      join(dir, `${book}.json`),
+      JSON.stringify({
+        id: `bible-passages:${book}`,
+        version: "0.1.0",
+        bookCode: book,
+        source: { url: "x", revision: "v0.1.0" },
+      })
+    );
+  return dir;
+}
+
+describe("release metadata assets (ADR 0011)", () => {
+  it("attaches each metadata file as metadata.<BOOK>.json", () => {
+    const dir = releaseWithCodes();
+    const meta = metadata([["TIT"], ["PHP"]]);
+    expect(checkAssets(dir, "v0.1.0", meta)).toEqual({
+      assets: [
+        { file: join(dir, "PHP.json"), name: "PHP.json" },
+        { file: join(dir, "TIT.json"), name: "TIT.json" },
+        { file: join(meta, "PHP.json"), name: "metadata.PHP.json" },
+        { file: join(meta, "TIT.json"), name: "metadata.TIT.json" },
+      ],
+      problems: [],
+    });
+  });
+
+  it("checks nothing when there is no metadata directory", () => {
+    const dir = releaseWithCodes();
+    const gone = join(tmpdir(), "release-metadata-absent-xyz");
+    expect(checkAssets(dir, "v0.1.0", gone).problems).toEqual([]);
+    expect(checkAssets(dir, "v0.1.0").assets).toHaveLength(2);
+  });
+
+  it("fails on a metadata file that does not match its package or the tag", () => {
+    const dir = releaseWithCodes();
+    const meta = metadata([
+      [
+        "TIT",
+        {
+          format: "x",
+          packageId: "bible-passages:PHP",
+          version: "0.0.9",
+          bookCode: "PHP",
+          source: { url: "x", revision: "unreleased" },
+        },
+      ],
+      ["GEN"],
+    ]);
+    const { assets, problems } = checkAssets(dir, "v0.1.0", meta);
+    expect(assets.map((a) => a.name)).toEqual([
+      "PHP.json",
+      "TIT.json",
+      "metadata.TIT.json",
+    ]);
+    expect(problems).toEqual([
+      "metadata/GEN.json: no package GEN.json in this release",
+      'metadata/TIT.json: format is "x", not "bible-passages-metadata"',
+      'metadata/TIT.json: source.revision is "unreleased", not "v0.1.0"',
+      'metadata/TIT.json: packageId is "bible-passages:PHP", not "bible-passages:TIT" (TIT.json\'s id)',
+      'metadata/TIT.json: version is "0.0.9", not "0.1.0" (TIT.json\'s version)',
+      'metadata/TIT.json: bookCode is "PHP", not "TIT" (TIT.json\'s bookCode)',
+    ]);
+  });
+
+  it("fails on anything in the metadata directory but <BOOK>.json files", () => {
+    const dir = releaseWithCodes();
+    const meta = metadata([["TIT"]]);
+    writeFileSync(join(meta, "XYZ.json"), "{}");
+    writeFileSync(join(meta, "PHP.json"), "not json");
+    mkdirSync(join(meta, "en"));
+    symlinkSync(join(meta, "TIT.json"), join(meta, "GEN.json"));
+    const { assets, problems } = checkAssets(dir, "v0.1.0", meta);
+    expect(assets.map((a) => a.name)).toEqual([
+      "PHP.json",
+      "TIT.json",
+      "metadata.TIT.json",
+    ]);
+    expect(problems).toHaveLength(4);
+    expect(problems[0]).toBe(
+      '"metadata/GEN.json": symlink is not a regular file'
+    );
+    expect(problems[1]).toMatch(/^metadata\/PHP\.json: not JSON/);
+    expect(problems[2]).toBe('"metadata/XYZ.json": not a metadata <BOOK>.json');
+    expect(problems[3]).toBe('"metadata/en": directory is not a regular file');
+  });
+
+  it("the CLI attaches dist/metadata beside the packages when given both", () => {
+    const dir = releaseWithCodes();
+    const meta = metadata([["TIT"]]);
+    const run = spawnSync(
+      "node",
+      ["scripts/release/assets.ts", "v0.1.0", dir, meta],
+      { encoding: "utf8" }
+    );
+    expect(run.stderr).toBe("");
+    expect(run.status).toBe(0);
+    expect(run.stdout).toBe(
+      [
+        `PHP.json\t${join(dir, "PHP.json")}`,
+        `TIT.json\t${join(dir, "TIT.json")}`,
+        `metadata.TIT.json\t${join(meta, "TIT.json")}`,
+        "",
+      ].join("\n")
+    );
+  });
+});
+
 describe("release assets", () => {
   it("lists every top-level package when each carries the tag", () => {
     const dir = dist([
@@ -285,12 +417,13 @@ describe("release assets", () => {
     ]);
   });
 
-  it("allows only <BOOK>.json and titles.<lang>.<BOOK>.json (#108)", () => {
+  it("allows only <BOOK>.json, titles.<lang>.<BOOK>.json and metadata.<BOOK>.json (#108)", () => {
     for (const n of [
       "TIT.json",
       "1CO.json",
       "titles.en.TIT.json",
       "titles.es-419.PHP.json",
+      "metadata.TIT.json",
     ])
       expect(isAssetName(n), n).toBe(true);
     for (const n of [
@@ -310,6 +443,10 @@ describe("release assets", () => {
       "titles..TIT.json",
       "titles.en.TIT",
       "titles/en/TIT.json",
+      "metadata.XYZ.json",
+      "metadata.en.TIT.json",
+      "metadata.TIT",
+      "metadata/TIT.json",
     ])
       expect(isAssetName(n), JSON.stringify(n)).toBe(false);
   });
