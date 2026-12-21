@@ -64,6 +64,25 @@ describe("parseTn", () => {
       "unexpected header"
     );
   });
+
+  // #308: a support link in another form fails rather than dropping the row.
+  it("skips a blank SupportReference and fails on any other form", () => {
+    const line = (support: string) =>
+      `${HEADER}\n1:5\tabcd\t\t${support}\tq\t1\tn`;
+    expect(parseTn(line("  "))).toEqual([]);
+    expect(parseTn(line(" rc://*/ta/man/translate/figs-idiom "))).toEqual([
+      { chapter: 1, verse: 5, article: "figs-idiom" },
+    ]);
+    for (const bad of [
+      "rc://en/ta/man/translate/figs-idiom",
+      "rc://*/ta/man/translate/figs_idiom",
+      "rc://*/tw/dict/bible/kt/god",
+      "figs-idiom",
+    ])
+      expect(() => parseTn(line(bad), "TIT"), bad).toThrow(
+        `tn_TIT.tsv line 2: SupportReference "${bad}" is not rc://*/ta/man/translate/<article>`
+      );
+  });
 });
 
 describe("figureSets", () => {
@@ -85,6 +104,18 @@ describe("figureSets", () => {
         ["figs-idiom", "figs-metaphor"]
       )
     ).toEqual({ "X.1.1-2": ["figs-idiom", "figs-metaphor"], "X.1.3-3": [] });
+  });
+
+  // #308: overlapping segments would give a verse to the first one only.
+  it("fails on a figure verse more than one segment covers", () => {
+    expect(() =>
+      figureSets(
+        [{ chapter: 1, verse: 2, article: "figs-idiom" }],
+        [...segments, { key: "X.1.2-3", start: [1, 2], end: [1, 3] }],
+        ["figs-idiom"],
+        "X"
+      )
+    ).toThrow("X 1:2: segments overlap (X.1.1-2, X.1.2-3)");
   });
 
   it("fails on a figure verse no segment covers", () => {
@@ -447,5 +478,17 @@ describe("distMetadata", () => {
     expect(() => distMetadata(pkg, segments, meta, [g("1:2-3")])).toThrow(
       'bad ref "1:2-3"'
     );
+    const overlapping = [
+      ...segments,
+      { key: "X.2.1-2", start: [2, 1], end: [2, 2] },
+    ] as typeof segments;
+    expect(() =>
+      distMetadata(
+        pkg,
+        overlapping,
+        { ...meta, segments: { ...meta.segments, "X.2.1-2": [] } },
+        [g("2:1")]
+      )
+    ).toThrow("en kt/god 2:1: segments overlap (X.2.1-1, X.2.1-2)");
   });
 });

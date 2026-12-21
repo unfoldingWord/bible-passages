@@ -76,6 +76,9 @@ function metadata(
       join(dir, `${book}.json`),
       JSON.stringify({
         format: "bible-passages-metadata",
+        formatVersion: 0,
+        figures: {},
+        keyTerms: {},
         packageId: `bible-passages:${book}`,
         version: "0.1.0",
         bookCode: book,
@@ -152,6 +155,20 @@ describe("release metadata assets (ADR 0011)", () => {
       'metadata/TIT.json: packageId is "bible-passages:PHP", not "bible-passages:TIT" (TIT.json\'s id)',
       'metadata/TIT.json: version is "0.0.9", not "0.1.0" (TIT.json\'s version)',
       'metadata/TIT.json: bookCode is "PHP", not "TIT" (TIT.json\'s bookCode)',
+    ]);
+  });
+
+  // #308: the release asset holds to the published contract, not just its
+  // package and tag.
+  it("fails on a metadata file at another formatVersion or without figures or keyTerms", () => {
+    const dir = releaseWithCodes();
+    const meta = metadata([
+      ["TIT", { formatVersion: 1, figures: [], keyTerms: undefined }],
+    ]);
+    expect(checkAssets(dir, "v0.1.0", meta).problems).toEqual([
+      "metadata/TIT.json: formatVersion is 1, not 0",
+      "metadata/TIT.json: figures is not an object",
+      "metadata/TIT.json: keyTerms is not an object",
     ]);
   });
 
