@@ -427,7 +427,8 @@ export async function buildGlossary(
  * in every book that links it. One message per language and article, naming
  * each headword and the books that use it, sorted. Door43 headwords agree by
  * construction (one tW list per language); the check is for AI-drafted
- * glossaries, which are drafted per book.
+ * glossaries, which are drafted per book. Throws on a headword that is not a
+ * non-empty string.
  */
 export function headwordConflicts(
   glossaries: readonly {
@@ -439,6 +440,13 @@ export function headwordConflicts(
   const seen = new Map<string, Map<string, string[]>>();
   for (const g of glossaries)
     for (const [article, t] of Object.entries(g.terms)) {
+      // A renamed or missing field must stop the check, not read as one
+      // shared `undefined` that agrees with itself (#314).
+      const word: unknown = (t as { headword?: unknown }).headword;
+      if (typeof word !== "string" || word === "")
+        throw new Error(
+          `${g.language} ${g.book} ${article}: headword is not a non-empty string`
+        );
       const key = `${g.language}\u0000${article}`;
       const byWord = seen.get(key) ?? new Map<string, string[]>();
       byWord.set(t.headword, [...(byWord.get(t.headword) ?? []), g.book]);

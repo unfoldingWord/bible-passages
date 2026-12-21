@@ -676,6 +676,39 @@ describe("headwordConflicts", () => {
         )
     );
     expect(all.length).toBeGreaterThan(500);
+    // The check compared real headwords in every language, not a renamed
+    // field read as undefined (#314).
+    const languages = new Set(all.map((g) => g.language));
+    expect(languages.size).toBe(readdirSync(root).length);
+    for (const language of languages) {
+      const words = all
+        .filter((g) => g.language === language)
+        .flatMap((g) => Object.values(g.terms).map((t) => t.headword));
+      expect(words.length, language).toBeGreaterThan(0);
+      for (const w of words)
+        expect(typeof w === "string" && w !== "", language).toBe(true);
+    }
     expect(headwordConflicts(all)).toEqual([]);
+  });
+
+  it("throws on a headword that is not a non-empty string", () => {
+    const bad = (headword: unknown) =>
+      [
+        { language: "zh-Hans", book: "TIT", terms: { "kt/god": { headword } } },
+      ] as unknown as Parameters<typeof headwordConflicts>[0];
+    for (const h of [undefined, null, "", 3, ["神"]])
+      expect(() => headwordConflicts(bad(h)), String(h)).toThrow(
+        "zh-Hans TIT kt/god: headword is not a non-empty string"
+      );
+    // A term whose headword field was renamed.
+    expect(() =>
+      headwordConflicts([
+        {
+          language: "fr",
+          book: "PHP",
+          terms: { "kt/grace": { word: "grâce" } },
+        },
+      ] as unknown as Parameters<typeof headwordConflicts>[0])
+    ).toThrow("fr PHP kt/grace: headword is not a non-empty string");
   });
 });
