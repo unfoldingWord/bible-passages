@@ -172,6 +172,23 @@ describe("release metadata assets (ADR 0011)", () => {
     ]);
   });
 
+  it("fails on a metadata file that leaves out formatVersion or figures", () => {
+    const dir = releaseWithCodes();
+    const meta = metadata([["TIT"]]);
+    const file = join(meta, "TIT.json");
+    const body = JSON.parse(readFileSync(file, "utf8")) as Record<
+      string,
+      unknown
+    >;
+    delete body.formatVersion;
+    delete body.figures;
+    writeFileSync(file, JSON.stringify(body));
+    expect(checkAssets(dir, "v0.1.0", meta).problems).toEqual([
+      "metadata/TIT.json: formatVersion is undefined, not 0",
+      "metadata/TIT.json: figures is not an object",
+    ]);
+  });
+
   it("fails on anything in the metadata directory but <BOOK>.json files", () => {
     const dir = releaseWithCodes();
     const meta = metadata([["TIT"]]);

@@ -482,17 +482,30 @@ describe("distMetadata", () => {
     expect(() => distMetadata(pkg, segments, meta, [g("1:2-3")])).toThrow(
       'bad ref "1:2-3"'
     );
-    const overlapping = [
-      ...segments,
-      { key: "X.2.1-2", start: [2, 1], end: [2, 2] },
-    ] as typeof segments;
-    expect(() =>
-      distMetadata(
-        pkg,
-        overlapping,
-        { ...meta, segments: { ...meta.segments, "X.2.1-2": [] } },
-        [g("2:1")]
-      )
-    ).toThrow("en kt/god 2:1: segments overlap (X.2.1-1, X.2.1-2)");
+  });
+
+  it("fails on a key-term ref more than one segment covers", () => {
+    const meta: Metadata = {
+      book: "X",
+      figures: "built",
+      notes: "tn-en-x",
+      segments: { "X.1.1-2": [], "X.2.1-1": [], "X.2.1-2": [] },
+      names: {},
+      licence: "CC-BY-SA-4.0",
+      attribution: [],
+    };
+    const g = (ref: string): GlossaryFile => ({
+      language: "en",
+      terms: { "kt/god": { headword: "God", source: "s", refs: [ref] } },
+      attribution: [],
+    });
+    const overlapping: {
+      key: string;
+      start: [number, number];
+      end: [number, number];
+    }[] = [...segments, { key: "X.2.1-2", start: [2, 1], end: [2, 2] }];
+    expect(() => distMetadata(pkg, overlapping, meta, [g("2:1")])).toThrow(
+      "en kt/god 2:1: segments overlap (X.2.1-1, X.2.1-2)"
+    );
   });
 });
