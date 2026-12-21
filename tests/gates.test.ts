@@ -18,7 +18,7 @@ import {
   titleProblems,
 } from "../scripts/lib/gates.ts";
 import { LANGUAGES } from "../scripts/lib/translate.ts";
-import { codePoint } from "../scripts/lib/format.ts";
+import { codePoint, FORMAT_ALLOWED } from "../scripts/lib/format.ts";
 import { LINE_BREAKS, REFUSED } from "./fixtures/invisibles.ts";
 
 const fixture = <T>(name: string): T =>
@@ -176,6 +176,46 @@ describe("title translation gates (ported from tc-mobile)", () => {
           `format or control character ${codePoint(c)}`,
         ]);
   });
+
+  // #179 item 2 and #188's review: each visible Arabic sign the allowance
+  // lets through passes a whole Arabic title, so the allowance cannot become
+  // dead or wrong without a test failing. Which signs stay is decided when
+  // real Arabic titles exist (#64); this pins the allowance as it is.
+  const ARABIC_SIGNS: [string, string][] = [
+    ["ARABIC NUMBER SIGN", "\u{0600}"],
+    ["ARABIC SIGN SANAH", "\u{0601}"],
+    ["ARABIC FOOTNOTE MARKER", "\u{0602}"],
+    ["ARABIC SIGN SAFHA", "\u{0603}"],
+    ["ARABIC SIGN SAMVAT", "\u{0604}"],
+    ["ARABIC NUMBER MARK ABOVE", "\u{0605}"],
+    ["ARABIC END OF AYAH", "\u{06DD}"],
+    ["ARABIC POUND MARK ABOVE", "\u{0890}"],
+    ["ARABIC PIASTRE MARK ABOVE", "\u{0891}"],
+    ["ARABIC DISPUTED END OF AYAH", "\u{08E2}"],
+  ];
+
+  it("(g) allows exactly ZWNJ and the ten visible signs for Arabic", () => {
+    expect([...FORMAT_ALLOWED.ar!].sort()).toEqual(
+      ["\u{200C}", ...ARABIC_SIGNS.map(([, c]) => c)].sort()
+    );
+  });
+
+  it.each(ARABIC_SIGNS)(
+    "(g) passes a whole Arabic title with %s, and refuses it elsewhere",
+    (_name, c) => {
+      // "Paul writes to Titus" with the sign before Arabic-Indic 1:4, the
+      // place these signs are written: before digits.
+      const value = `بولس يكتب إلى تيطس ${c}١:٤`;
+      expect(value.trim().normalize("NFC")).toBe(value);
+      expect(titleProblems("ar", "Paul writes to Titus 1:4", value)).toEqual(
+        []
+      );
+      for (const p of correct.filter((p) => p.tag !== "ar"))
+        expect(titleProblems(p.tag, p.en, inside(p, c)), p.tag).toEqual([
+          `format or control character ${codePoint(c)}`,
+        ]);
+    }
+  );
 
   it("(g) names each refused character once, by code point", () => {
     expect(
