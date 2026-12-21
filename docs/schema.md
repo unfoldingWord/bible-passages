@@ -33,10 +33,11 @@ data/
   glossaries/<lang>/<BOOK>.json  key terms a book links, with headwords per language
   glossary-drafts/<lang>/<BOOK>.json  committed AI key-term records (zh-Hans)
   retired-keys.json          append-only log of retired keys, each with its successor
-  metadata/<BOOK>.json       not built yet; decision 11's metadata, v0.1.x (decisions/0009); key terms are in glossaries/
+  metadata/<BOOK>.json       figures of speech per segment, with names per language (Titus so far, #174)
 dist/tc-mobile/              generated, never edited by hand
   <BOOK>.json                one template package per book
   titles/<lang>/<BOOK>.json  one title table per package per language
+dist/metadata/<BOOK>.json    generated: figures and key terms per segment (decisions/0011)
 scripts/                     the build
 tests/                       the checks
 vendor/tc-mobile/            tc-mobile's checker, copied by commit
@@ -548,6 +549,108 @@ books.
   `data/titles/<lang>/<BOOK>.json`, pericope keys included, to the same rule
   (`tests/structure.test.ts`).
 
+## `data/metadata/<BOOK>.json`
+
+Figures of speech per segment, built by `scripts/data/metadata.ts` from the
+pinned Translation Notes (`tn-en-<book>`, `en_tn` v93) and Translation Academy
+(`scripts/lib/metadata.ts`). Titus only until a person has checked it
+(`METADATA_BOOKS`, #174).
+
+```json
+{
+  "book": "TIT",
+  "figures": "built",
+  "notes": "tn-en-tit",
+  "segments": { "TIT.1.1-3": ["figs-metaphor"], "TIT.1.5-5": [] },
+  "names": { "figs-metaphor": { "en": "Metaphor", "hi": "रूपक" } },
+  "licence": "CC-BY-SA-4.0",
+  "attribution": ["unfoldingWord Translation Notes, …"]
+}
+```
+
+- A **figure** is one of the 32 articles under "Figures of Speech" and
+  "Biblical Imagery" in Translation Academy's pinned `translate/toc.yaml`
+  (`ta-en-toc`), without each section's introduction. The `figs-` prefix is
+  not used: it also covers grammar notes ([scoping/metadata.md](scoping/metadata.md)).
+- A note row is on the verses its `Reference` names: `c:v` that verse; `c:v-v`
+  and a list `c:v,v` each of their verses; `c:front` the chapter's verse 1;
+  `c:intro` and `front:intro` are skipped. Any other form stops the build.
+- `segments` lists every segment key in order, each with the distinct figure
+  ids of the rows on any of its verses, sorted; `[]` when none.
+- `names` gives each figure used its article's `title.md` in each language
+  whose pinned Translation Academy has it (`ta-<lang>-<article>`): English,
+  Arabic, Latin American Spanish, French, Hindi, Indonesian and Russian.
+  No name is written where a Translation Academy lacks one
+  ([decisions/0011](decisions/0011-metadata-format-key-terms-review.md)
+  decision 3).
+- `figures` is `"no-notes"`, with `notes: null`, every segment `[]` and no
+  names, for a book the pinned `en_tn` release has no notes for
+  (`TN_UNRELEASED`: 1CH, ISA, JER, EZK at v93). It is filled in when a release
+  that has the book is pinned (decision 4).
+- `scripts/data/pin-metadata.ts` writes the inputs into `sources.json`: run by
+  hand when a book or a release is added. The build fails on an input pinned
+  but not read.
+
+## `dist/metadata/<BOOK>.json`
+
+A book's metadata for any reader, beside the tC Mobile packages, not inside
+them ([decisions/0011](decisions/0011-metadata-format-key-terms-review.md)
+decision 1). Written by `scripts/data/dist.ts` (`distMetadata`) for each book
+with `data/metadata/<BOOK>.json`.
+
+```json
+{
+  "format": "bible-passages-metadata",
+  "formatVersion": 0,
+  "packageId": "bible-passages:TIT",
+  "version": "0.1.0",
+  "bookCode": "TIT",
+  "source": {
+    "url": "https://github.com/unfoldingWord/bible-passages",
+    "revision": "v0.1.1"
+  },
+  "dataLicence": "CC-BY-SA-4.0",
+  "attribution": "unfoldingWord Translation Notes, …; …",
+  "figures": {
+    "status": "built",
+    "names": { "figs-metaphor": { "en": "Metaphor" } },
+    "segments": { "TIT.1.1-3": ["figs-metaphor"] }
+  },
+  "keyTerms": {
+    "languages": ["ar", "en", "zh-Hans"],
+    "terms": {
+      "kt/apostle": {
+        "en": {
+          "headword": "apostle, apostleship",
+          "source": "tw-en-kt-apostle"
+        },
+        "zh-Hans": {
+          "headword": "使徒、使徒职分",
+          "source": "ai:<model>",
+          "status": "ai-checked"
+        }
+      }
+    },
+    "segments": { "TIT.1.1-3": ["kt/apostle"] }
+  }
+}
+```
+
+- `packageId`, `version`, `bookCode` and `source` equal the package's `id`,
+  `version`, `bookCode` and `source`, so `source.revision` is the release tag
+  in a release.
+- `figures` is `data/metadata/<BOOK>.json`'s figures, unchanged.
+- `keyTerms` is the book's glossaries as built (decision 2): every language
+  with `data/glossaries/<lang>/<BOOK>.json`. A term a language's checks
+  dropped (its `gaps`) has no entry for that language, and an AI-drafted term
+  still `unreviewed` is held, as an `unreviewed` title is held from the title
+  tables. An AI-drafted headword keeps its `source` (`ai:<model>`) and
+  `status`. A term is on a segment if any of its refs, in any language, falls
+  in it (`c:front` is the chapter's verse 1).
+- Both `segments` maps list every package segment key, in package order, with
+  `[]` when a segment has nothing. Pericope keys are left out.
+- Format and field names are a contract once released, like keys.
+
 ## `sources.json`
 
 Every input the build reads, pinned so a build can be repeated:
@@ -573,7 +676,7 @@ Every input the build reads, pinned so a build can be repeated:
 ## Releases
 
 A release is a git tag `vX.Y.Z` with the files in `dist/tc-mobile/` attached,
-which is what the tc-mobile contract assumes under "What 'published' means".
+and from v0.1.x the files in `dist/metadata/`, which is what the tc-mobile contract assumes under "What 'published' means".
 Version numbers follow the contract's (assumed) rules: patch for no key
 changes, minor for keys added, major for keys dropped. The workflow does not
 check the bump yet.
@@ -624,18 +727,27 @@ check the bump yet.
    problem is printed as one `::error::` line with `%`, CR and LF encoded
    as `%25`, `%0D` and `%0A`, the workflow-command encoding the Actions
    runner decodes.
+   Metadata files `dist/metadata/<BOOK>.json` are checked the same way
+   (`checkAssets`' `metadataDir`, which `scripts/release/assets.ts` passes
+   when run with no directory): each must be a regular file with a known
+   book code, `format` must be `bible-passages-metadata`, its own
+   `source.revision` must be the tag, and its `packageId`, `version` and
+   `bookCode` must equal its package's `id`, `version` and `bookCode`.
 5. The release notes are generated from the built `data/`
    (`scripts/release/notes.ts`, `scripts/lib/release-notes.ts`), not
    written by hand. They open with what the release holds and what
    follows: the number of books with structure; the languages with a title
    in a title table (so v0.1.0 says English only, ADR 0006); the v0.1
-   languages still to follow in v0.1.x; and that metadata follows in
-   v0.1.x (ADR 0009), a fixed line the release stops on if `dist/` holds,
+   languages still to follow in v0.1.x; and which books carry metadata,
+   which of those have no figures because the pinned notes lack them, and
+   that the rest follow (or, with no `dist/metadata/`, that metadata follows
+   in v0.1.x, ADR 0009). The release stops if `dist/` holds,
    at any depth, anything but the directories `dist/tc-mobile/`,
-   `dist/tc-mobile/titles/` and `dist/tc-mobile/titles/<lang>/`, and the
+   `dist/tc-mobile/titles/`, `dist/tc-mobile/titles/<lang>/` and
+   `dist/metadata/`, and the
    regular files `dist/tc-mobile/<BOOK>.json` (a package),
-   `dist/tc-mobile/titles/<lang>/<BOOK>.json` (a title table) and
-   `dist/tc-mobile/.gitkeep`, where `<BOOK>` is one of the 66 book codes
+   `dist/tc-mobile/titles/<lang>/<BOOK>.json` (a title table),
+   `dist/tc-mobile/.gitkeep` and `dist/metadata/<BOOK>.json`, where `<BOOK>` is one of the 66 book codes
    and `<lang>` a language tag as `scripts/lib/release.ts` defines them
    (`distProblems` in `scripts/lib/release-notes.ts`). `.gitkeep` is
    allowed at that one path only: anywhere else it stops the release, as
@@ -659,7 +771,8 @@ check the bump yet.
    with those notes, published by hand. Release assets are flat and a table shares its
    package's file name, so each table is attached as
    `titles.<lang>.<BOOK>.json` (for example `titles.en.TIT.json`,
-   `titles.es-419.TIT.json`); a package keeps its own name (`TIT.json`).
+   `titles.es-419.TIT.json`); a package keeps its own name (`TIT.json`), and
+   a metadata file is attached as `metadata.<BOOK>.json`.
    `<lang>` must match `^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$`: a 2–3 letter
    primary subtag and subtags of 2–8 letters or digits. Private-use tags
    (an `x-` subtag, such as `el-x-koine`) are not supported in release asset

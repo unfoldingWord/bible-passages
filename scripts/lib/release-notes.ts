@@ -288,13 +288,16 @@ const named = (tag: string) => {
  * each. The languages with titles are those with a title shipped in a
  * title table (`shippedBooks`), so the line stays true when a second
  * language ships; the v0.1 languages (LANGUAGES) not among them follow.
- * Metadata is fixed text: no build writes it to dist/ yet, and
- * scripts/release/notes.ts stops if dist/ holds anything but the
- * tc-mobile/ packages and title tables (distProblems).
+ * The metadata lines come from `metadata`, each book with a
+ * dist/metadata/<BOOK>.json and its figure status (ADR 0011), in book
+ * order: which books carry it, which of them have no figures because the
+ * pinned notes release lacks them, and that the rest follow. With none,
+ * metadata is not in the release.
  */
 export function scopeLines(
   books: number,
-  shippedBooks: [language: string, books: [book: string, n: number][]][]
+  shippedBooks: [language: string, books: [book: string, n: number][]][],
+  metadata: [book: string, figures: "built" | "no-notes"][] = []
 ): string[] {
   const shipping = shippedBooks.filter(([, b]) => b.length > 0).map(([l]) => l);
   const follow = Object.keys(LANGUAGES).filter((l) => !shipping.includes(l));
@@ -312,7 +315,34 @@ export function scopeLines(
       : [
           `- Titles in ${follow.map(named).join(", ")} follow in v0.1.x, as each passes its checks (docs/decisions/0006).`,
         ]),
-    "- Metadata (key terms, figures of speech) is not in this release. It follows in v0.1.x (docs/decisions/0009).",
+    ...metadataLines(books, metadata),
+  ];
+}
+
+const list = (books: readonly string[]) =>
+  books.length <= 8 ? ` (${books.join(", ")})` : "";
+
+/** The metadata part of scopeLines. */
+function metadataLines(
+  books: number,
+  metadata: [book: string, figures: "built" | "no-notes"][]
+): string[] {
+  if (metadata.length === 0)
+    return [
+      "- Metadata (key terms, figures of speech) is not in this release. It follows in v0.1.x (docs/decisions/0009).",
+    ];
+  const all = metadata.map(([b]) => b);
+  const none = metadata.filter(([, f]) => f === "no-notes").map(([b]) => b);
+  return [
+    `- Metadata (figures of speech, key terms): ${all.length} of ${books} books${list(all)}, as metadata.<BOOK>.json (docs/decisions/0011).`,
+    ...(none.length === 0
+      ? []
+      : [
+          `- No figures of speech for ${none.join(", ")}: the pinned Translation Notes release has no notes for ${none.length === 1 ? "it" : "them"} (empty figure set).`,
+        ]),
+    ...(all.length < books
+      ? ["- Metadata for the other books follows in v0.1.x."]
+      : []),
   ];
 }
 
@@ -323,15 +353,22 @@ export type DistEntry = {
 };
 
 /**
- * Whether `path` (from dist/) is part of the tc-mobile/ layout: the
- * directories tc-mobile/, tc-mobile/titles/ and tc-mobile/titles/<lang>/,
- * and the regular files tc-mobile/<BOOK>.json (a package),
- * tc-mobile/titles/<lang>/<BOOK>.json (a title table) and
- * tc-mobile/.gitkeep, with the book codes and language tags of
- * scripts/lib/release.ts.
+ * Whether `path` (from dist/) is part of the release layout: the
+ * directories tc-mobile/, tc-mobile/titles/, tc-mobile/titles/<lang>/ and
+ * metadata/, and the regular files tc-mobile/<BOOK>.json (a package),
+ * tc-mobile/titles/<lang>/<BOOK>.json (a title table), tc-mobile/.gitkeep
+ * and metadata/<BOOK>.json (a book's metadata), with the book codes and
+ * language tags of scripts/lib/release.ts.
  */
 const inLayout = ({ path, kind }: DistEntry): boolean => {
   const [top, a, b, c, ...rest] = path.split("/");
+  if (top === "metadata")
+    return kind === "directory"
+      ? a === undefined
+      : kind === "file" &&
+          a !== undefined &&
+          b === undefined &&
+          packageBook(a) !== null;
   if (top !== "tc-mobile" || rest.length > 0) return false;
   if (kind === "directory")
     return (
@@ -352,9 +389,9 @@ const inLayout = ({ path, kind }: DistEntry): boolean => {
 
 /**
  * What is wrong with dist/ for the notes, given every entry under it at any
- * depth: scopeLines says metadata is not in the release, true while dist/
- * holds only the tc-mobile/ packages and title tables. Anything else there,
- * at any depth and dotfiles included, needs scopeLines changed first. One
+ * depth: scopeLines describes the tc-mobile/ packages and title tables and
+ * metadata/<BOOK>.json, and nothing else. Anything else there, at any depth
+ * and dotfiles included, needs scopeLines changed first. One
  * message per entry, sorted by path; an entry inside a directory already
  * named is not named again.
  */
@@ -368,7 +405,7 @@ export const distProblems = (entries: readonly DistEntry[]): string[] => {
     if (inLayout(e) || named.some((d) => e.path.startsWith(`${d}/`))) continue;
     if (e.kind === "directory") named.push(e.path);
     problems.push(
-      `dist/${e.path}${e.kind === "directory" ? "/" : ""}: the notes say dist/ holds only tc-mobile/ packages and title tables; update scopeLines in scripts/lib/release-notes.ts`
+      `dist/${e.path}${e.kind === "directory" ? "/" : ""}: the notes say dist/ holds only tc-mobile/ packages and title tables and metadata/<BOOK>.json; update scopeLines in scripts/lib/release-notes.ts`
     );
   }
   return problems;
@@ -390,8 +427,10 @@ export function renderNotes(args: {
     language: string,
     key: string
   ) => { text: string; status: string } | undefined;
+  metadata?: [book: string, figures: "built" | "no-notes"][];
 }): string {
   const { tag, books, languages, shippedBooks, issues, title } = args;
+  const metadata = args.metadata ?? [];
   const total = languages.reduce((t, [, c]) => addCounts(t, c), emptyCounts());
   const cols = [...languages.map(([l]) => l), "Total"];
   const all = [...languages.map(([, c]) => c), total];
@@ -403,11 +442,11 @@ export function renderNotes(args: {
   ];
   const statuses = [...TITLE_STATUSES].reverse();
   const lines = [
-    `tc-mobile template packages v0 and their title tables (titles.<lang>.<BOOK>.json) for ${tag}, built from the pinned sources in sources.json at this tag. See docs/schema.md, "Releases".`,
+    `tc-mobile template packages v0 and their title tables (titles.<lang>.<BOOK>.json)${metadata.length > 0 ? ", and metadata (metadata.<BOOK>.json)," : ""} for ${tag}, built from the pinned sources in sources.json at this tag. See docs/schema.md, "Releases".`,
     "",
     "## In this release",
     "",
-    ...scopeLines(books, shippedBooks),
+    ...scopeLines(books, shippedBooks, metadata),
     "",
     "## Titles",
     "",

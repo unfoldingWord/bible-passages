@@ -1,6 +1,6 @@
 // The files a release attaches, and the checks they must pass first
 // (docs/schema.md, "Releases"). Pure apart from reading `dir`.
-import { type Dirent, readdirSync, readFileSync } from "node:fs";
+import { type Dirent, existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join, relative, resolve, sep } from "node:path";
 import { STRUCTURE_BOOKS } from "./books.ts";
 
@@ -25,10 +25,12 @@ export const packageBook = (name: string): string | null => {
 };
 
 /**
- * Whether `name` is in the asset grammar: `<BOOK>.json`, or
- * `titles.<lang>.<BOOK>.json`.
+ * Whether `name` is in the asset grammar: `<BOOK>.json`,
+ * `titles.<lang>.<BOOK>.json`, or `metadata.<BOOK>.json`.
  */
 export const isAssetName = (name: string): boolean => {
+  const meta = /^metadata\.([^.]*\.json)$/.exec(name);
+  if (meta !== null) return packageBook(meta[1]!) !== null;
   const table = /^titles\.([^.]*)\.([^.]*\.json)$/.exec(name);
   return table === null
     ? packageBook(name) !== null
@@ -92,6 +94,9 @@ const bodyProblems = (t: Record<string, unknown>): string[] => [
 /** The release asset name of a title table: `titles.<lang>.<BOOK>.json`. */
 export const titleAssetName = (language: string, book: string): string =>
   `titles.${language}.${book}.json`;
+/** A book's metadata file `<BOOK>.json` in dist/metadata/ is attached as this. */
+export const metadataAssetName = (book: string): string =>
+  `metadata.${book}.json`;
 
 /**
  * What `dir` (dist/tc-mobile/) attaches for `tag`, sorted by asset name,
@@ -130,11 +135,22 @@ export const titleAssetName = (language: string, book: string): string =>
  *   LF, which would split the CLI's "::error::" line; `dir` is quoted too.
  *   The CLI also encodes each message with escapeCommandData, since a
  *   message can still hold `%` or, from JSON.parse, a raw CR or LF.
+ * - With `metadataDir` (dist/metadata/, ADR 0011), each entry there must be
+ *   a regular file `<BOOK>.json` with a known book code, attached as
+ *   `metadata.<BOOK>.json`. Like a table it is tied to its package:
+ *   `format` must be `bible-passages-metadata`, `packageId`, `version` and
+ *   `bookCode` must equal the package's `id`, `version` and `bookCode`, and
+ *   its own `source.revision` must be the tag. A missing `metadataDir` has
+ *   nothing to attach.
  */
 const kind = (e: Dirent) =>
   e.isDirectory() ? "directory" : e.isSymbolicLink() ? "symlink" : "entry";
 
-export function checkAssets(dir: string, tag: string): Assets {
+export function checkAssets(
+  dir: string,
+  tag: string,
+  metadataDir?: string
+): Assets {
   // Nested by parent directory, not by a "/" in the path: win32 joins
   // with "\", and there a nested file would be in neither list.
   const below = readdirSync(dir, { withFileTypes: true, recursive: true })
@@ -252,6 +268,61 @@ export function checkAssets(dir: string, tag: string): Assets {
         );
     }
     assets.push({ file, name });
+  }
+  if (metadataDir !== undefined && existsSync(metadataDir)) {
+    const entries = readdirSync(metadataDir, { withFileTypes: true }).sort(
+      byName
+    );
+    for (const e of entries) {
+      const where = `metadata/${e.name}`;
+      const book = e.isFile() ? packageBook(e.name) : null;
+      if (book === null) {
+        problems.push(
+          `${JSON.stringify(where)}: ${e.isFile() ? "not a metadata <BOOK>.json" : `${kind(e)} is not a regular file`}`
+        );
+        continue;
+      }
+      const file = join(metadataDir, e.name);
+      let meta: Record<string, unknown> | null = null;
+      try {
+        const value: unknown = JSON.parse(readFileSync(file, "utf8"));
+        if (isObject(value)) meta = value as Record<string, unknown>;
+        else problems.push(`${where}: not a JSON object`);
+      } catch (err) {
+        problems.push(`${where}: not JSON (${String(err)})`);
+      }
+      if (meta === null) continue;
+      if (meta.format !== "bible-passages-metadata")
+        problems.push(
+          `${where}: format is ${JSON.stringify(meta.format)}, not "bible-passages-metadata"`
+        );
+      const revision = (meta.source as { revision?: unknown } | undefined)
+        ?.revision;
+      if (revision !== tag)
+        problems.push(
+          `${where}: source.revision is ${JSON.stringify(revision)}, not "${tag}"`
+        );
+      const pkg = packages.get(e.name);
+      if (pkg === undefined) {
+        problems.push(
+          invalid.has(e.name)
+            ? `${where}: package ${e.name} failed validation`
+            : `${where}: no package ${e.name} in this release`
+        );
+        continue;
+      }
+      for (const [field, key] of [
+        ["packageId", "id"],
+        ["version", "version"],
+        ["bookCode", "bookCode"],
+      ] as const) {
+        if (meta[field] !== pkg[key] || typeof pkg[key] !== "string")
+          problems.push(
+            `${where}: ${field} is ${JSON.stringify(meta[field])}, not ${JSON.stringify(pkg[key])} (${e.name}'s ${key})`
+          );
+      }
+      assets.push({ file, name: metadataAssetName(book) });
+    }
   }
   assets.sort(byName);
   // Already true of every name built above; checked here because run.sh and

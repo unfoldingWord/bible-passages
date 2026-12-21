@@ -105,6 +105,18 @@ problems.push(
   )
 );
 
+// Each book's metadata file and its figure status, in book order (ADR 0011).
+const metadata: [string, "built" | "no-notes"][] = [];
+for (const book of STRUCTURE_BOOKS) {
+  const path = `dist/metadata/${book}.json`;
+  if (!has(path)) continue;
+  const status = (read(path) as { figures?: { status?: unknown } } | null)
+    ?.figures?.status;
+  if (status === "built" || status === "no-notes")
+    metadata.push([book, status]);
+  else problems.push(`${path}: figures.status is ${JSON.stringify(status)}`);
+}
+
 const known = read("known-issues.json");
 problems.push(...knownIssueProblems(known, title));
 
@@ -119,5 +131,6 @@ process.stdout.write(
     shippedBooks,
     issues: (known as { issues: KnownIssue[] }).issues,
     title,
+    metadata,
   })
 );

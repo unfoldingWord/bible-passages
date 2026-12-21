@@ -472,13 +472,54 @@ describe("scopeLines", () => {
       metadata,
     ]);
   });
+
+  // ADR 0011: the metadata lines follow dist/metadata/.
+  it("names the books with metadata, those with no figures, and that the rest follow", () => {
+    const en: [string, [string, number][]][] = [["en", [["TIT", 1]]]];
+    expect(scopeLines(66, en, [["TIT", "built"]]).slice(3)).toEqual([
+      "- Metadata (figures of speech, key terms): 1 of 66 books (TIT), as metadata.<BOOK>.json (docs/decisions/0011).",
+      "- Metadata for the other books follows in v0.1.x.",
+    ]);
+    expect(
+      scopeLines(3, en, [
+        ["1CH", "no-notes"],
+        ["ISA", "no-notes"],
+        ["TIT", "built"],
+      ]).slice(3)
+    ).toEqual([
+      "- Metadata (figures of speech, key terms): 3 of 3 books (1CH, ISA, TIT), as metadata.<BOOK>.json (docs/decisions/0011).",
+      "- No figures of speech for 1CH, ISA: the pinned Translation Notes release has no notes for them (empty figure set).",
+    ]);
+    const nineBooks = [
+      "GEN",
+      "EXO",
+      "LEV",
+      "NUM",
+      "DEU",
+      "JOS",
+      "JDG",
+      "RUT",
+      "1CH",
+    ];
+    expect(
+      scopeLines(
+        66,
+        en,
+        nineBooks.map((b) => [b, b === "1CH" ? "no-notes" : "built"])
+      ).slice(3)
+    ).toEqual([
+      "- Metadata (figures of speech, key terms): 9 of 66 books, as metadata.<BOOK>.json (docs/decisions/0011).",
+      "- No figures of speech for 1CH: the pinned Translation Notes release has no notes for it (empty figure set).",
+      "- Metadata for the other books follows in v0.1.x.",
+    ]);
+  });
 });
 
 describe("distProblems", () => {
   const file = (path: string) => ({ path, kind: "file" as const });
   const dir = (path: string) => ({ path, kind: "directory" as const });
   const say = (path: string) =>
-    `dist/${path}: the notes say dist/ holds only tc-mobile/ packages and title tables; update scopeLines in scripts/lib/release-notes.ts`;
+    `dist/${path}: the notes say dist/ holds only tc-mobile/ packages and title tables and metadata/<BOOK>.json; update scopeLines in scripts/lib/release-notes.ts`;
   const layout = [
     dir("tc-mobile"),
     file("tc-mobile/.gitkeep"),
@@ -507,7 +548,29 @@ describe("distProblems", () => {
         file("README.md"),
         file("tc-mobile"),
       ])
-    ).toEqual([say("README.md"), say("metadata/"), say("tc-mobile")]);
+    ).toEqual([say("README.md"), say("metadata/en/"), say("tc-mobile")]);
+  });
+
+  // ADR 0011: dist/metadata/<BOOK>.json, one file per known book, flat.
+  it("passes metadata/<BOOK>.json and names anything else under metadata/", () => {
+    expect(
+      distProblems([...layout, dir("metadata"), file("metadata/TIT.json")])
+    ).toEqual([]);
+    expect(
+      distProblems([
+        ...layout,
+        dir("metadata"),
+        file("metadata/XYZ.json"),
+        file("metadata/.gitkeep"),
+        { path: "metadata/GEN.json", kind: "other" },
+        dir("metadata/TIT.json"),
+      ])
+    ).toEqual([
+      say("metadata/.gitkeep"),
+      say("metadata/GEN.json"),
+      say("metadata/TIT.json/"),
+      say("metadata/XYZ.json"),
+    ]);
   });
 
   it("names metadata nested under tc-mobile/, at any depth", () => {
@@ -592,7 +655,7 @@ describe("scripts/release/notes.ts on the committed data", () => {
   // v0.1.0 is English only (ADR 0006) and has no metadata (ADR 0009). The
   // languages are re-derived here from the title tables in dist/, not from
   // the notes; when a second language ships, this test changes with it.
-  it("says English only and that metadata follows in v0.1.x", () => {
+  it("says English only, and which books carry metadata", () => {
     // Sorted, so the expected list does not depend on directory order; only
     // *.json files are read, and one that does not parse or has no
     // segments object counts as no titles (the CLI reports such a file:
@@ -623,14 +686,18 @@ describe("scripts/release/notes.ts on the committed data", () => {
       )
       .sort();
     expect(shipping).toEqual(["en"]);
-    expect(readdirSync("dist")).toEqual(["tc-mobile"]);
+    expect(readdirSync("dist").sort()).toEqual(["metadata", "tc-mobile"]);
     const lines = run.stdout.split("\n");
     expect(lines).toContain(
       `- Structure: pericopes and segments for all ${STRUCTURE_BOOKS.length} books.`
     );
     expect(lines).toContain("- Titles: English (en) only.");
+    const metadata = readdirSync("dist/metadata").map((f) =>
+      f.replace(/\.json$/, "")
+    );
+    const inOrder = STRUCTURE_BOOKS.filter((b) => metadata.includes(b));
     expect(lines).toContain(
-      "- Metadata (key terms, figures of speech) is not in this release. It follows in v0.1.x (docs/decisions/0009)."
+      `- Metadata (figures of speech, key terms): ${inOrder.length} of ${STRUCTURE_BOOKS.length} books${inOrder.length <= 8 ? ` (${inOrder.join(", ")})` : ""}, as metadata.<BOOK>.json (docs/decisions/0011).`
     );
   });
 

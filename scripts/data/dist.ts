@@ -1,11 +1,17 @@
 // Generates dist/tc-mobile/ from data/: one tc-mobile template package per
 // book, and a title table per package per language that has titles to ship
-// (titles/<lang>/<BOOK>.json). dist/ is never edited by hand (AGENTS.md);
+// (titles/<lang>/<BOOK>.json). Also dist/metadata/<BOOK>.json for each book
+// with data/metadata/<BOOK>.json: its figures and key terms (ADR 0011). dist/ is never edited by hand (AGENTS.md);
 // tests/dist.test.ts runs tc-mobile's own checker over the output.
 //
 //   node scripts/data/dist.ts
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { STRUCTURE_BOOKS } from "../lib/books.ts";
+import {
+  distMetadata,
+  type GlossaryFile,
+  type Metadata,
+} from "../lib/metadata.ts";
 import { source } from "../lib/sources.ts";
 import type { Structure } from "../lib/structure.ts";
 import { titleTable, type TitleEntries } from "../lib/title-table.ts";
@@ -34,6 +40,14 @@ type Titles = { name: { text: string; source: string }; titles: TitleEntries };
 const out = new URL("dist/tc-mobile/", root);
 clearJson(out);
 rmSync(new URL("titles/", out), { recursive: true, force: true });
+const metaOut = new URL("dist/metadata/", root);
+rmSync(metaOut, { recursive: true, force: true });
+const glossaryLanguages = readdirSync(new URL("data/glossaries/", root), {
+  withFileTypes: true,
+})
+  .filter((e) => e.isDirectory())
+  .map((e) => e.name)
+  .sort();
 
 for (const book of STRUCTURE_BOOKS) {
   const id = book.toLowerCase();
@@ -106,6 +120,25 @@ for (const book of STRUCTURE_BOOKS) {
     await writeJson(new URL(`titles/${language}/${book}.json`, out), table);
     console.log(
       `dist/tc-mobile/titles/${language}/${book}.json: ${count} of ${segmentKeys.length} segments titled`
+    );
+  }
+
+  // Metadata, for a book that has it built (scripts/data/metadata.ts).
+  const metaPath = `data/metadata/${book}.json`;
+  if (existsSync(new URL(metaPath, root))) {
+    const glossaries = glossaryLanguages
+      .map((l) => `data/glossaries/${l}/${book}.json`)
+      .filter((p) => existsSync(new URL(p, root)))
+      .map((p) => read(p) as GlossaryFile);
+    const meta = distMetadata(
+      pkg,
+      structure.segments,
+      read(metaPath) as Metadata,
+      glossaries
+    );
+    await writeJson(new URL(`${book}.json`, metaOut), meta);
+    console.log(
+      `dist/metadata/${book}.json: figures ${meta.figures.status}, key terms in ${meta.keyTerms.languages.length} languages`
     );
   }
 }
