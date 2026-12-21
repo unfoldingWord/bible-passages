@@ -150,7 +150,8 @@ export function figureArticles(toc: string): string[] {
 /** One verse a Translation Notes row is on, with the article it names. */
 export type NoteVerse = { chapter: number; verse: number; article: string };
 
-const SUPPORT = /^rc:\/\/\*\/ta\/man\/translate\/([a-z0-9-]+)$/;
+/** A Translation Academy link: manual (`translate`, `checking`, …) and article. */
+const SUPPORT = /^rc:\/\/\*\/ta\/man\/([a-z0-9-]+)\/([a-z0-9-]+)$/;
 
 /**
  * The verses each row of a `tn_<BOOK>.tsv` is on, for rows whose
@@ -159,9 +160,11 @@ const SUPPORT = /^rc:\/\/\*\/ta\/man\/translate\/([a-z0-9-]+)$/;
  * `c:v` is that verse; `c:v-v` and a verse list `c:v,v` are each of their
  * verses; `c:front` is the chapter's verse 1; `c:intro` and `front:intro`
  * are skipped. Any other form, or a header that is not the 7-column TSV,
- * fails. A blank `SupportReference` names no article and is skipped; any
- * other value that is not exactly a `ta/man/translate/<article>` link of
- * the form SUPPORT matches (after trimming) fails, so a changed link form cannot drop rows silently (#308).
+ * fails. A blank `SupportReference` names no article and is skipped. A
+ * Translation Academy link in another manual (`ta/man/checking/headings`,
+ * 9 rows in en_tn v93: 1JN, 2TH, PHM) names no translate article and is
+ * skipped too. Any other value (after trimming) fails, so a changed link
+ * form cannot drop rows silently (#308).
  */
 export function parseTn(tsv: string, book = "?"): NoteVerse[] {
   const [header, ...rows] = tsv.split(/\r?\n/);
@@ -179,9 +182,10 @@ export function parseTn(tsv: string, book = "?"): NoteVerse[] {
     const m = SUPPORT.exec(support);
     if (!m)
       throw new Error(
-        `tn_${book}.tsv line ${i + 2}: SupportReference "${support}" is not rc://*/ta/man/translate/<article>`
+        `tn_${book}.tsv line ${i + 2}: SupportReference "${support}" is not rc://*/ta/man/<manual>/<article>`
       );
-    const article = m[1]!;
+    if (m[1] !== "translate") return;
+    const article = m[2]!;
     const r = f[ref]!;
     const at = `tn_${book}.tsv line ${i + 2}: reference "${r}"`;
     if (/^(?:\d+|front):intro$/.test(r)) return;

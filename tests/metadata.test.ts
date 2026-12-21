@@ -73,14 +73,18 @@ describe("parseTn", () => {
     expect(parseTn(line(" rc://*/ta/man/translate/figs-idiom "))).toEqual([
       { chapter: 1, verse: 5, article: "figs-idiom" },
     ]);
+    // en_tn v93 links the checking manual on 9 rows (1JN, 2TH, PHM).
+    expect(parseTn(line("rc://*/ta/man/checking/headings"))).toEqual([]);
     for (const bad of [
       "rc://en/ta/man/translate/figs-idiom",
       "rc://*/ta/man/translate/figs_idiom",
+      "rc://*/ta/man/translate/figs-idiom;rc://*/ta/man/translate/figs-irony",
+      "rc://*/ta/man/translate",
       "rc://*/tw/dict/bible/kt/god",
       "figs-idiom",
     ])
       expect(() => parseTn(line(bad), "TIT"), bad).toThrow(
-        `tn_TIT.tsv line 2: SupportReference "${bad}" is not rc://*/ta/man/translate/<article>`
+        `tn_TIT.tsv line 2: SupportReference "${bad}" is not rc://*/ta/man/<manual>/<article>`
       );
   });
 });
