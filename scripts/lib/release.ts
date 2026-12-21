@@ -138,7 +138,8 @@ export const metadataAssetName = (book: string): string =>
  * - With `metadataDir` (dist/metadata/, ADR 0011), each entry there must be
  *   a regular file `<BOOK>.json` with a known book code, attached as
  *   `metadata.<BOOK>.json`. Like a table it is tied to its package:
- *   `format` must be `bible-passages-metadata`, `packageId`, `version` and
+ *   `format` must be `bible-passages-metadata` at `formatVersion` 0, with
+ *   `figures` and `keyTerms` objects (#308), `packageId`, `version` and
  *   `bookCode` must equal the package's `id`, `version` and `bookCode`, and
  *   its own `source.revision` must be the tag. A missing `metadataDir` has
  *   nothing to attach.
@@ -296,6 +297,13 @@ export function checkAssets(
         problems.push(
           `${where}: format is ${JSON.stringify(meta.format)}, not "bible-passages-metadata"`
         );
+      if (meta.formatVersion !== 0)
+        problems.push(
+          `${where}: formatVersion is ${JSON.stringify(meta.formatVersion)}, not 0`
+        );
+      for (const part of ["figures", "keyTerms"] as const)
+        if (!isObject(meta[part]))
+          problems.push(`${where}: ${part} is not an object`);
       const revision = (meta.source as { revision?: unknown } | undefined)
         ?.revision;
       if (revision !== tag)

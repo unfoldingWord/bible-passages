@@ -64,6 +64,29 @@ describe("parseTn", () => {
       "unexpected header"
     );
   });
+
+  // #308: a support link in another form fails rather than dropping the row.
+  it("skips a blank SupportReference and fails on any other form", () => {
+    const line = (support: string) =>
+      `${HEADER}\n1:5\tabcd\t\t${support}\tq\t1\tn`;
+    expect(parseTn(line("  "))).toEqual([]);
+    expect(parseTn(line(" rc://*/ta/man/translate/figs-idiom "))).toEqual([
+      { chapter: 1, verse: 5, article: "figs-idiom" },
+    ]);
+    // en_tn v93 links the checking manual on 9 rows (1JN, 2TH, PHM).
+    expect(parseTn(line("rc://*/ta/man/checking/headings"))).toEqual([]);
+    for (const bad of [
+      "rc://en/ta/man/translate/figs-idiom",
+      "rc://*/ta/man/translate/figs_idiom",
+      "rc://*/ta/man/translate/figs-idiom;rc://*/ta/man/translate/figs-irony",
+      "rc://*/ta/man/translate",
+      "rc://*/tw/dict/bible/kt/god",
+      "figs-idiom",
+    ])
+      expect(() => parseTn(line(bad), "TIT"), bad).toThrow(
+        `tn_TIT.tsv line 2: SupportReference "${bad}" is not rc://*/ta/man/<manual>/<article>`
+      );
+  });
 });
 
 describe("figureSets", () => {
@@ -85,6 +108,18 @@ describe("figureSets", () => {
         ["figs-idiom", "figs-metaphor"]
       )
     ).toEqual({ "X.1.1-2": ["figs-idiom", "figs-metaphor"], "X.1.3-3": [] });
+  });
+
+  // #308: overlapping segments would give a verse to the first one only.
+  it("fails on a figure verse more than one segment covers", () => {
+    expect(() =>
+      figureSets(
+        [{ chapter: 1, verse: 2, article: "figs-idiom" }],
+        [...segments, { key: "X.1.2-3", start: [1, 2], end: [1, 3] }],
+        ["figs-idiom"],
+        "X"
+      )
+    ).toThrow("X 1:2: segments overlap (X.1.1-2, X.1.2-3)");
   });
 
   it("fails on a figure verse no segment covers", () => {
@@ -446,6 +481,31 @@ describe("distMetadata", () => {
     );
     expect(() => distMetadata(pkg, segments, meta, [g("1:2-3")])).toThrow(
       'bad ref "1:2-3"'
+    );
+  });
+
+  it("fails on a key-term ref more than one segment covers", () => {
+    const meta: Metadata = {
+      book: "X",
+      figures: "built",
+      notes: "tn-en-x",
+      segments: { "X.1.1-2": [], "X.2.1-1": [], "X.2.1-2": [] },
+      names: {},
+      licence: "CC-BY-SA-4.0",
+      attribution: [],
+    };
+    const g = (ref: string): GlossaryFile => ({
+      language: "en",
+      terms: { "kt/god": { headword: "God", source: "s", refs: [ref] } },
+      attribution: [],
+    });
+    const overlapping: {
+      key: string;
+      start: [number, number];
+      end: [number, number];
+    }[] = [...segments, { key: "X.2.1-2", start: [2, 1], end: [2, 2] }];
+    expect(() => distMetadata(pkg, overlapping, meta, [g("2:1")])).toThrow(
+      "en kt/god 2:1: segments overlap (X.2.1-1, X.2.1-2)"
     );
   });
 });

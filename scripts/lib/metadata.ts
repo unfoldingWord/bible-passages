@@ -150,7 +150,8 @@ export function figureArticles(toc: string): string[] {
 /** One verse a Translation Notes row is on, with the article it names. */
 export type NoteVerse = { chapter: number; verse: number; article: string };
 
-const SUPPORT = /^rc:\/\/\*\/ta\/man\/translate\/([a-z0-9-]+)$/;
+/** A Translation Academy link: manual (`translate`, `checking`, …) and article. */
+const SUPPORT = /^rc:\/\/\*\/ta\/man\/([a-z0-9-]+)\/([a-z0-9-]+)$/;
 
 /**
  * The verses each row of a `tn_<BOOK>.tsv` is on, for rows whose
@@ -159,7 +160,11 @@ const SUPPORT = /^rc:\/\/\*\/ta\/man\/translate\/([a-z0-9-]+)$/;
  * `c:v` is that verse; `c:v-v` and a verse list `c:v,v` are each of their
  * verses; `c:front` is the chapter's verse 1; `c:intro` and `front:intro`
  * are skipped. Any other form, or a header that is not the 7-column TSV,
- * fails.
+ * fails. A blank `SupportReference` names no article and is skipped. A
+ * Translation Academy link in another manual (`ta/man/checking/headings`,
+ * 9 rows in en_tn v93: 1JN, 2TH, PHM) names no translate article and is
+ * skipped too. Any other value (after trimming) fails, so a changed link
+ * form cannot drop rows silently (#308).
  */
 export function parseTn(tsv: string, book = "?"): NoteVerse[] {
   const [header, ...rows] = tsv.split(/\r?\n/);
@@ -172,9 +177,15 @@ export function parseTn(tsv: string, book = "?"): NoteVerse[] {
   rows.forEach((row, i) => {
     if (row.trim() === "") return;
     const f = row.split("\t");
-    const m = SUPPORT.exec(f[sup] ?? "");
-    if (!m) return;
-    const article = m[1]!;
+    const support = (f[sup] ?? "").trim();
+    if (support === "") return;
+    const m = SUPPORT.exec(support);
+    if (!m)
+      throw new Error(
+        `tn_${book}.tsv line ${i + 2}: SupportReference "${support}" is not rc://*/ta/man/<manual>/<article>`
+      );
+    if (m[1] !== "translate") return;
+    const article = m[2]!;
     const r = f[ref]!;
     const at = `tn_${book}.tsv line ${i + 2}: reference "${r}"`;
     if (/^(?:\d+|front):intro$/.test(r)) return;
@@ -202,9 +213,29 @@ const cmp = (a: [number, number], b: [number, number]) =>
   a[0] - b[0] || a[1] - b[1];
 
 /**
+ * The one segment covering verse `at`. Fails when none covers it, and when
+ * more than one does: overlapping segments would otherwise give a figure or
+ * term to the first only (#308). `what` names the verse in the message.
+ */
+export function coveringSegment<
+  S extends Pick<Segment, "key" | "start" | "end">,
+>(segments: readonly S[], at: [number, number], what: string): S {
+  const covering = segments.filter(
+    (s) => cmp(s.start, at) <= 0 && cmp(at, s.end) <= 0
+  );
+  if (covering.length === 0)
+    throw new Error(`${what}: no segment covers this verse`);
+  if (covering.length > 1)
+    throw new Error(
+      `${what}: segments overlap (${covering.map((s) => s.key).join(", ")})`
+    );
+  return covering[0]!;
+}
+
+/**
  * Each segment's figures: the distinct figure articles named by a row on any
  * of its verses, sorted. Every segment key is present, with `[]` when it has
- * none. Fails on a verse no segment covers.
+ * none. Fails on a verse no segment, or more than one, covers.
  */
 export function figureSets(
   verses: readonly NoteVerse[],
@@ -217,13 +248,11 @@ export function figureSets(
   for (const v of verses) {
     if (!isFigure.has(v.article)) continue;
     const at: [number, number] = [v.chapter, v.verse];
-    const seg = segments.find(
-      (s) => cmp(s.start, at) <= 0 && cmp(at, s.end) <= 0
+    const seg = coveringSegment(
+      segments,
+      at,
+      `${book} ${v.chapter}:${v.verse}`
     );
-    if (!seg)
-      throw new Error(
-        `${book} ${v.chapter}:${v.verse}: no segment covers this verse`
-      );
     sets.get(seg.key)!.add(v.article);
   }
   return Object.fromEntries(
@@ -366,13 +395,11 @@ export function distMetadata(
           Number(m[1]),
           m[2] === "front" ? 1 : Number(m[2]),
         ];
-        const seg = segments.find(
-          (s) => cmp(s.start, at) <= 0 && cmp(at, s.end) <= 0
+        const seg = coveringSegment(
+          segments,
+          at,
+          `${g.language} ${article} ${ref}`
         );
-        if (!seg)
-          throw new Error(
-            `${g.language} ${article} ${ref}: no segment covers this verse`
-          );
         onSegment.get(seg.key)!.add(article);
       }
     }
