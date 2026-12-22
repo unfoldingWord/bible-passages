@@ -70,6 +70,46 @@ describe("parseObsStory", () => {
     ]);
   });
 
+  // Format differences measured in the slice 3 releases (22 Dec).
+  it("reads an Arabic-Indic story number (ar_obs v1)", () => {
+    const md = `# ٢. سقوط\n${img("02-01")}\nنص.\n_ref_`;
+    expect(parseObsStory(md, "02").title).toBe("سقوط");
+    expect(() =>
+      parseObsStory(`# ٣. X\n${img("02-01")}\nA.\n_ref_`, "02")
+    ).toThrow("first line");
+    // Another script's digits are not read (only the measured case).
+    expect(() =>
+      parseObsStory(`# २. X\n${img("02-01")}\nA.\n_ref_`, "02")
+    ).toThrow("first line");
+  });
+
+  it("reads an image URL with a query string (sw_obs v4.2)", () => {
+    const md = `# 4. X\n![OBS Image](https://cdn.door43.org/obs/jpg/360px/obs-en-04-01.jpg?direct&)\nA.\n_ref_`;
+    expect(parseObsStory(md, "04").frames).toEqual([
+      { key: "04-01", image: imageUrl("04-01"), text: "A." },
+    ]);
+  });
+
+  // zh_obs v8.3's broken tags (33-09, 40-05, 40-06): each is read as text,
+  // so its frame is missing and the key-set gate stops the language.
+  it.each([
+    ["no !", "[Image](https://cdn.door43.org/obs/jpg/360px/obs-en-01-02.jpg)"],
+    ["no [", "!Image](https://cdn.door43.org/obs/jpg/360px/obs-en-01-02.jpg)"],
+    [
+      "wrong host and suffix",
+      "![Image](https://cdn.doo43.org/obs/jpg/360px/obs-en-01-02.jpg640x360)",
+    ],
+  ])("does not read a broken image tag (%s) as a frame", (_name, tag) => {
+    const s = parseObsStory(
+      `# 1. X\n${img("01-01")}\nA. ${tag}\nB.\n_ref_`,
+      "01"
+    );
+    expect(s.frames.map((f) => f.key)).toEqual(["01-01"]);
+    expect(keySetProblems("zh", ["01-01", "01-02"], ["01-01"])).toEqual([
+      "zh: no frame 01-02",
+    ]);
+  });
+
   it.each([
     ["no title line", `${img("01-01")}\nA.\n_ref_`, "first line"],
     [
@@ -221,6 +261,27 @@ describe("the OBS pins and data/obs/", () => {
   // Re-derived from the release itself, not from the parser: en_obs v9
   // story 1 has 16 frames, 01-01 to 01-16 (16 image lines in content/01.md,
   // and the same 16 from door43-preview-renderers 1.7.0, compared on 22 Dec).
+  it("gives every language exactly en's frame keys, in the same order", () => {
+    const read = (l: string) =>
+      JSON.parse(
+        readFileSync(new URL(`../data/obs/${l}.json`, import.meta.url), "utf8")
+      ) as ObsFile;
+    const keys = (f: ObsFile) =>
+      f.stories.flatMap((s) => s.frames.map((x) => x.key));
+    const en = keys(read("en"));
+    expect(OBS.map((r) => r.language)).toEqual([
+      "en",
+      "ar",
+      "es-419",
+      "fr",
+      "hi",
+      "id",
+      "pt-BR",
+      "ru",
+    ]);
+    for (const r of OBS) expect(keys(read(r.language)), r.language).toEqual(en);
+  });
+
   // Re-derived from the release, not from the parser: en_obs v9 has 50
   // story files and 598 frame images (content/*.md, counted on 22 Dec; the
   // door43-preview-renderers 1.7.0 output agreed on every key, text, title

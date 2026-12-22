@@ -41,9 +41,10 @@ for (const r of OBS) {
       `${r.repo}@${r.commit}: rights "${rights}", not CC BY-SA 4.0`
     );
   const version = manifestVersion(manifest);
-  if (`v${version}` !== r.release)
+  const expected = r.manifestVersion ?? r.release.replace(/^v/, "");
+  if (version !== expected)
     throw new Error(
-      `${r.repo}@${r.commit}: manifest version ${version}, not ${r.release}`
+      `${r.repo}@${r.commit}: manifest version ${version}, not ${expected}`
     );
   for (const story of OBS_STORIES) {
     const url = obsUrl(r, story);
