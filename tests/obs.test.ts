@@ -234,19 +234,22 @@ describe("the OBS pins and data/obs/", () => {
     expect(pins.map(({ sha256: _, ...p }) => p)).toEqual(want);
   });
 
-  it("matches a fresh parse of the pinned files", async () => {
-    for (const r of OBS) {
+  // One test per language, its 50 files read at once: 400 files read one
+  // after another took 12 s on CI, past the 5 s limit (#321).
+  it.each(OBS.map((r) => [r.language, r] as const))(
+    "matches a fresh parse of the pinned files (%s)",
+    async (_language, r) => {
       const file = JSON.parse(
         readFileSync(
           new URL(`../data/obs/${r.language}.json`, import.meta.url),
           "utf8"
         )
       ) as ObsFile;
-      const stories = [];
-      for (const s of OBS_STORIES)
-        stories.push(
+      const stories = await Promise.all(
+        OBS_STORIES.map(async (s) =>
           sortedFrames(parseObsStory(await readSource(obsId(r.language, s)), s))
-        );
+        )
+      );
       expect(file).toEqual({
         language: r.language,
         source: { repo: r.repo, release: r.release, commit: r.commit },
@@ -256,7 +259,7 @@ describe("the OBS pins and data/obs/", () => {
         stories,
       });
     }
-  });
+  );
 
   // Re-derived from the release itself, not from the parser: en_obs v9
   // story 1 has 16 frames, 01-01 to 01-16 (16 image lines in content/01.md,
