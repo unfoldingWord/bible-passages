@@ -33,6 +33,7 @@ data/
   glossaries/<lang>/<BOOK>.json  key terms a book links, with headwords per language
   glossary-drafts/<lang>/<BOOK>.json  committed AI key-term records (zh-Hans)
   retired-keys.json          append-only log of retired keys, each with its successor
+  obs/<lang>.json            Open Bible Stories: stories and frames keyed SS-FF, with text (#78)
   metadata/<BOOK>.json       not built yet; decision 11's metadata, v0.1.x (decisions/0009); key terms are in glossaries/
 dist/tc-mobile/              generated, never edited by hand
   <BOOK>.json                one template package per book
@@ -488,6 +489,57 @@ headword or failing a gate (but `cuv` with a `reason`); a term whose `source` in
 drafting model; and any status above `human-reviewed`. Without a review,
 nothing is above `ai-checked`. The built term keeps its `status` and `review`,
 so title translation can use it.
+
+## `data/obs/<lang>.json`
+
+Open Bible Stories as data (#78, O1), built by `scripts/data/obs.ts` from the
+release's story files pinned in `sources.json` (`obs-<lang>-<SS>`). Slice 1
+holds story 1 in English (`unfoldingWord/en_obs` v9); the next slices are all
+50 stories in English, then the other v0.1 languages.
+
+```json
+{
+  "language": "en",
+  "source": {
+    "repo": "unfoldingWord/en_obs",
+    "release": "v9",
+    "commit": "d39a1dc7…"
+  },
+  "licence": "CC-BY-SA-4.0",
+  "attribution": [
+    "Open Bible Stories (en), …",
+    "OBS artwork © Sweet Publishing …"
+  ],
+  "references": "pending",
+  "stories": [
+    {
+      "story": "01",
+      "title": "The Creation",
+      "referenceText": "A Bible story from: Genesis 1-2",
+      "frames": [
+        {
+          "key": "01-01",
+          "image": "https://cdn.door43.org/obs/jpg/360px/obs-en-01-01.jpg",
+          "text": "…"
+        }
+      ]
+    }
+  ]
+}
+```
+
+- **Frame keys** are `SS-FF`, taken from each frame's image name
+  (`obs-en-SS-FF.jpg`), never by counting. They are permanent once released,
+  like every key here. A frame's text runs to the next image tag, wherever it
+  sits on its line.
+- **Every language has exactly en's frame keys,** or the build stops, naming
+  each missing or extra key.
+- **`title` and `referenceText`** are the release's own text, the story number
+  removed from the title. They are not this dataset's titles (O2, not built).
+- **Bible references** are `"pending"`: their source waits on a content
+  ruling.
+- **Images** are links only. The artwork is CC BY-SA 3.0 and is not copied
+  into the dataset; its credit is in `attribution`.
 
 ## `dist/tc-mobile/`
 
