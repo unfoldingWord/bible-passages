@@ -17,6 +17,11 @@ export type ObsRepo = {
   repo: string;
   release: string;
   commit: string;
+  /**
+   * The version the release's manifest.yaml states, when it is not the
+   * release tag without its "v" (measured, not assumed).
+   */
+  manifestVersion?: string;
 };
 
 /** The pinned OBS releases, by language. en is the reference key set. */
@@ -27,11 +32,60 @@ export const OBS: readonly ObsRepo[] = [
     release: "v9",
     commit: "d39a1dc7a7557ac54e4a8fecc3462147fe7eec3b",
   },
+  // The other v0.1 languages, each at its latest Door43 catalog release
+  // (re-measured 22 Dec; unchanged since 5 Nov). Not here: sw_obs v4.2
+  // (story 36's file is titled "# 37.") and zh_obs v8.3 (three broken
+  // image tags in stories 33 and 40). Both fail the key-set gate; they wait
+  // on a content decision (#78), not a special case.
+  {
+    language: "ar",
+    repo: "OBS-Aquifer/ar_obs",
+    release: "v1",
+    commit: "f79256ee26484b0610a908d7aef618a94dcaceb8",
+  },
+  {
+    language: "es-419",
+    repo: "es-419_gl/es-419_obs",
+    release: "v2",
+    commit: "4a239590d543df59f77d5ee624d475a7488b5fc3",
+  },
+  {
+    language: "fr",
+    repo: "unfoldingWord/fr_obs",
+    release: "v5.3",
+    commit: "8c2dd95d0586da83b1608eded0aed673ab79bb5d",
+  },
+  {
+    language: "hi",
+    repo: "Door43-Catalog/hi_obs",
+    release: "v8.3",
+    commit: "1bd7f9c74476567bf6938bf3186b9366f718dec1",
+  },
+  {
+    language: "id",
+    repo: "bahtraku/id_obs",
+    release: "v6",
+    commit: "61cdd346f906ebaf9c6125d1662dddc0c21a3ae1",
+    // The v6 release's manifest says version '5' (observed 22 Dec).
+    manifestVersion: "5",
+  },
+  {
+    language: "pt-BR",
+    repo: "Door43-Catalog/pt-br_obs",
+    release: "v3.2.3",
+    commit: "44ddf5c5086838472d123912c5a2e601fc0fdf2f",
+  },
+  {
+    language: "ru",
+    repo: "ru_gl/ru_obs",
+    release: "v9",
+    commit: "0c64b2b167882760cf68143fc252637cba5e3e05",
+  },
 ];
 
 /**
- * The stories built, as two-digit numbers: all 50 (#78 slice 2, en). The
- * other languages follow, zh last.
+ * The stories built, as two-digit numbers: all 50, in every language in
+ * OBS (#78 slices 2 and 3).
  */
 export const OBS_STORIES: readonly string[] = Array.from(
   { length: 50 },
@@ -82,8 +136,16 @@ export type ObsStory = {
 // one set of artwork every language uses). A tag with another path is read
 // as text, so its frame goes missing and the key-set gate stops the build.
 // Do not widen it without a measured case (#319).
+// A query string after `.jpg` is allowed: sw_obs v4.2 writes
+// `obs-en-04-01.jpg?direct&` (measured 22 Dec, #78 slice 3).
 const IMAGE =
-  /!\[[^\]]*\]\(https:\/\/cdn\.door43\.org\/obs\/jpg\/[^)\s]*?obs-en-(\d\d-\d\d)\.jpg\)/g;
+  /!\[[^\]]*\]\(https:\/\/cdn\.door43\.org\/obs\/jpg\/[^)\s]*?obs-en-(\d\d-\d\d)\.jpg(?:\?[^)\s]*)?\)/g;
+
+// The story number in a title line may be in Arabic-Indic digits: ar_obs v1
+// writes `# ٢. …` (U+0660..U+0669, measured 22 Dec). Only that measured
+// case is read; another script's digits fail the title check.
+const asciiDigits = (n: string): string =>
+  n.replace(/[\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) - 0x660));
 
 /**
  * One story file: a `# N. Title` line, then for each frame its image and its
@@ -95,8 +157,10 @@ const IMAGE =
  */
 export function parseObsStory(md: string, story: string): ObsStory {
   const lines = md.replace(/\r\n?/g, "\n").trim().split("\n");
-  const head = /^#\s*(\d+)\.\s*(.+?)[\s#]*$/.exec(lines[0] ?? "");
-  if (!head || head[1]!.padStart(2, "0") !== story)
+  const head = /^#\s*([0-9\u0660-\u0669]+)\.\s*(.+?)[\s#]*$/.exec(
+    lines[0] ?? ""
+  );
+  if (!head || asciiDigits(head[1]!).padStart(2, "0") !== story)
     throw new Error(
       `${story}: first line is not "# ${Number(story)}. <title>"`
     );

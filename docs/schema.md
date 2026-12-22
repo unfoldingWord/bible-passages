@@ -494,8 +494,10 @@ so title translation can use it.
 
 Open Bible Stories as data (#78, O1), built by `scripts/data/obs.ts` from the
 release's story files pinned in `sources.json` (`obs-<lang>-<SS>`). It holds
-all 50 stories in English (`unfoldingWord/en_obs` v9: 598 frames); the other
-v0.1 languages come next, zh last.
+all 50 stories (598 frames) in 8 languages: en (`unfoldingWord/en_obs` v9),
+ar, es-419, fr, hi, id, pt-BR and ru, each at its latest Door43 catalog
+release (listed in `scripts/lib/obs.ts`). sw and zh are not built: their
+releases fail the key-set check (#78).
 
 ```json
 {
