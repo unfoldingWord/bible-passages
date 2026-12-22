@@ -493,9 +493,9 @@ so title translation can use it.
 ## `data/obs/<lang>.json`
 
 Open Bible Stories as data (#78, O1), built by `scripts/data/obs.ts` from the
-release's story files pinned in `sources.json` (`obs-<lang>-<SS>`). Slice 1
-holds story 1 in English (`unfoldingWord/en_obs` v9); the next slices are all
-50 stories in English, then the other v0.1 languages.
+release's story files pinned in `sources.json` (`obs-<lang>-<SS>`). It holds
+all 50 stories in English (`unfoldingWord/en_obs` v9: 598 frames); the other
+v0.1 languages come next, zh last.
 
 ```json
 {
@@ -534,6 +534,8 @@ holds story 1 in English (`unfoldingWord/en_obs` v9); the next slices are all
   sits on its line.
 - **Every language has exactly en's frame keys,** or the build stops, naming
   each missing or extra key.
+- **Frames are written in key order** in every language, so they line up by
+  index as well as by key.
 - **`title` and `referenceText`** are the release's own text, the story number
   removed from the title. They are not this dataset's titles (O2, not built).
 - **Bible references** are `"pending"`: their source waits on a content

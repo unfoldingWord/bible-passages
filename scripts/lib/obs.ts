@@ -30,10 +30,13 @@ export const OBS: readonly ObsRepo[] = [
 ];
 
 /**
- * The stories built so far, as two-digit numbers. Slice 1 of #78 is story 1;
- * the order after it is all 50 in en, then the other languages, zh last.
+ * The stories built, as two-digit numbers: all 50 (#78 slice 2, en). The
+ * other languages follow, zh last.
  */
-export const OBS_STORIES: readonly string[] = ["01"];
+export const OBS_STORIES: readonly string[] = Array.from(
+  { length: 50 },
+  (_, i) => String(i + 1).padStart(2, "0")
+);
 
 /** The sources.json id of a story file. */
 export const obsId = (language: string, story: string): string =>
@@ -75,6 +78,10 @@ export type ObsStory = {
 };
 
 // Any image tag, wherever it sits on its line: its name is the frame key.
+// Deliberately narrow: only Door43 CDN OBS artwork (`obs-en-SS-FF.jpg`, the
+// one set of artwork every language uses). A tag with another path is read
+// as text, so its frame goes missing and the key-set gate stops the build.
+// Do not widen it without a measured case (#319).
 const IMAGE =
   /!\[[^\]]*\]\(https:\/\/cdn\.door43\.org\/obs\/jpg\/[^)\s]*?obs-en-(\d\d-\d\d)\.jpg\)/g;
 
@@ -118,6 +125,32 @@ export function parseObsStory(md: string, story: string): ObsStory {
     frames,
   };
 }
+
+/**
+ * A story with its frames in key order (#319). The gate compares key sets,
+ * so a language whose file orders frames differently would still pass it;
+ * written in key order, every language's frames line up by index too.
+ */
+export const sortedFrames = (s: ObsStory): ObsStory => ({
+  ...s,
+  frames: [...s.frames].sort((a, b) =>
+    a.key < b.key ? -1 : a.key > b.key ? 1 : 0
+  ),
+});
+
+/** The `rights:` value of a Door43 manifest.yaml, or undefined. */
+export const manifestRights = (yaml: string): string | undefined =>
+  /^\s*rights:\s*['"]?([^'"\n]+?)['"]?\s*$/m.exec(yaml)?.[1];
+
+/**
+ * The resource's own version in a Door43 manifest.yaml: the last
+ * `version:` at two spaces of indent (dublin_core's), not a source item's
+ * (deeper), or undefined.
+ */
+export const manifestVersion = (yaml: string): string | undefined =>
+  [...yaml.matchAll(/^ {2}version:\s*['"]?([^'"\n]+?)['"]?\s*$/gm)]
+    .map((m) => m[1])
+    .at(-1);
 
 /**
  * Where a language's frame keys differ from en's (#78, A-32): one message
