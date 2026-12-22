@@ -14,6 +14,7 @@ import {
   OBS_STORIES,
   obsId,
   parseObsStory,
+  sortedFrames,
   type ObsFile,
 } from "../lib/obs.ts";
 import { readSource, source, sources } from "../lib/sources.ts";
@@ -37,7 +38,7 @@ for (const r of OBS) {
   const stories = [];
   for (const story of OBS_STORIES) {
     const id = obsId(r.language, story);
-    stories.push(parseObsStory(await readSource(id), story));
+    stories.push(sortedFrames(parseObsStory(await readSource(id), story)));
   }
   const pin = source(obsId(r.language, OBS_STORIES[0]!));
   files.push({

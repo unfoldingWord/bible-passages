@@ -11,7 +11,10 @@ import {
   obsAttribution,
   obsId,
   obsUrl,
+  manifestRights,
+  manifestVersion,
   parseObsStory,
+  sortedFrames,
   type ObsFile,
 } from "../scripts/lib/obs.ts";
 import { readSource, sources } from "../scripts/lib/sources.ts";
@@ -95,9 +98,59 @@ describe("parseObsStory", () => {
       `# 1. X\n${img("01-01")}\n${img("01-02")}\nB.\n_ref_`,
       "no text",
     ],
-    ["no frames", `# 1. X\nA.\n_ref_`, "before the first"],
+    ["text and no image", `# 1. X\nA.\n_ref_`, "before the first"],
+    ["no frames", `# 1. X\n\n_ref_`, "no frames"],
   ])("throws on %s", (_name, md, message) => {
     expect(() => parseObsStory(md, "01")).toThrow(message);
+  });
+});
+
+describe("sortedFrames", () => {
+  it("puts frames in key order, whatever order the file had", () => {
+    const f = (key: string) => ({ key, image: imageUrl(key), text: key });
+    const s = {
+      story: "06",
+      title: "T",
+      referenceText: "R",
+      frames: [f("06-03"), f("06-01"), f("06-10"), f("06-02")],
+    };
+    expect(sortedFrames(s).frames.map((x) => x.key)).toEqual([
+      "06-01",
+      "06-02",
+      "06-03",
+      "06-10",
+    ]);
+    expect(s.frames[0]!.key).toBe("06-03"); // the input is not changed
+  });
+});
+
+// The manifest checks pin-obs.ts runs before pinning (#319). Shaped like
+// en_obs v9's manifest.yaml: dublin_core's version at two spaces, a source
+// item's version deeper.
+describe("manifestRights and manifestVersion", () => {
+  const manifest = (rights: string) =>
+    [
+      "dublin_core:",
+      "  identifier: 'obs'",
+      `  rights: '${rights}'`,
+      "  source:",
+      "    -",
+      "      identifier: 'obs'",
+      "      version: '8'",
+      "  version: '9'",
+      "checking:",
+      "  checking_level: '3'",
+    ].join("\n");
+
+  it("reads dublin_core's version, not a source item's", () => {
+    expect(manifestVersion(manifest("CC BY-SA 4.0"))).toBe("9");
+    expect(manifestRights(manifest("CC BY-SA 4.0"))).toBe("CC BY-SA 4.0");
+  });
+
+  it("returns what is there, for pin-obs to refuse", () => {
+    expect(manifestRights(manifest("CC BY-ND 4.0"))).toBe("CC BY-ND 4.0");
+    expect(manifestRights("dublin_core:\n  identifier: 'obs'")).toBeUndefined();
+    expect(manifestVersion("dublin_core:\n    version: '9'")).toBeUndefined();
   });
 });
 
@@ -151,7 +204,9 @@ describe("the OBS pins and data/obs/", () => {
       ) as ObsFile;
       const stories = [];
       for (const s of OBS_STORIES)
-        stories.push(parseObsStory(await readSource(obsId(r.language, s)), s));
+        stories.push(
+          sortedFrames(parseObsStory(await readSource(obsId(r.language, s)), s))
+        );
       expect(file).toEqual({
         language: r.language,
         source: { repo: r.repo, release: r.release, commit: r.commit },
@@ -166,18 +221,28 @@ describe("the OBS pins and data/obs/", () => {
   // Re-derived from the release itself, not from the parser: en_obs v9
   // story 1 has 16 frames, 01-01 to 01-16 (16 image lines in content/01.md,
   // and the same 16 from door43-preview-renderers 1.7.0, compared on 22 Dec).
-  it("has story 1 in en as 16 frames, 01-01 to 01-16", () => {
+  // Re-derived from the release, not from the parser: en_obs v9 has 50
+  // story files and 598 frame images (content/*.md, counted on 22 Dec; the
+  // door43-preview-renderers 1.7.0 output agreed on every key, text, title
+  // and reference line). Story 1 has 16, 01-01 to 01-16.
+  it("has all 50 stories in en, 598 frames, each story's keys in order", () => {
     const en = JSON.parse(
       readFileSync(new URL("../data/obs/en.json", import.meta.url), "utf8")
     ) as ObsFile;
-    const keys = en.stories[0]!.frames.map((f) => f.key);
-    expect(keys).toEqual(
-      Array.from(
-        { length: 16 },
-        (_, i) => `01-${String(i + 1).padStart(2, "0")}`
-      )
-    );
-    for (const k of keys) expect(k).toMatch(FRAME_KEY);
+    expect(en.stories.map((s) => s.story)).toEqual(OBS_STORIES);
+    expect(OBS_STORIES).toHaveLength(50);
+    expect(en.stories.flatMap((s) => s.frames)).toHaveLength(598);
+    for (const s of en.stories) {
+      const keys = s.frames.map((f) => f.key);
+      expect(keys, s.story).toEqual(
+        Array.from(
+          { length: keys.length },
+          (_, i) => `${s.story}-${String(i + 1).padStart(2, "0")}`
+        )
+      );
+      for (const k of keys) expect(k).toMatch(FRAME_KEY);
+    }
+    expect(en.stories[0]!.frames).toHaveLength(16);
     expect(en.stories[0]!.title).toBe("The Creation");
   });
 });

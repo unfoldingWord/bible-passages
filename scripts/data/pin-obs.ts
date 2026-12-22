@@ -11,6 +11,8 @@
 import { createHash } from "node:crypto";
 import {
   isObsInput,
+  manifestRights,
+  manifestVersion,
   OBS,
   OBS_STORIES,
   obsAttribution,
@@ -33,17 +35,12 @@ for (const r of OBS) {
       `https://git.door43.org/${r.repo}/raw/commit/${r.commit}/manifest.yaml`
     )
   ).toString("utf8");
-  const rights = /^\s*rights:\s*['"]?([^'"\n]+?)['"]?\s*$/m.exec(manifest)?.[1];
+  const rights = manifestRights(manifest);
   if (rights !== "CC BY-SA 4.0")
     throw new Error(
       `${r.repo}@${r.commit}: rights "${rights}", not CC BY-SA 4.0`
     );
-  // The manifest's own version (the last top-level `version:` line).
-  const version = [
-    ...manifest.matchAll(/^ {2}version:\s*['"]?([^'"\n]+?)['"]?\s*$/gm),
-  ]
-    .map((m) => m[1])
-    .at(-1);
+  const version = manifestVersion(manifest);
   if (`v${version}` !== r.release)
     throw new Error(
       `${r.repo}@${r.commit}: manifest version ${version}, not ${r.release}`
