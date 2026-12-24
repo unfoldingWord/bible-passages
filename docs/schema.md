@@ -560,8 +560,11 @@ tc-mobile template package v0:
   change.
 - `dataLicence`: `CC-BY-SA-4.0`. `recordingLicence`: `CC-BY-SA-4.0` (the only
   value v0 allows).
-- `source.url`: this repo. `source.revision`: the release tag (`unreleased`
-  until the first release).
+- `source.url`: this repo. `source.revision`: the release tag, in the files
+  attached to a release only. `dist/` as committed, at a tag too, always
+  says `unreleased`: CI and the release require it to equal a build made
+  without `RELEASE_TAG`, and the release then builds again with the tag set
+  (see "Releases", step 4, and "Consuming a release").
 - `attribution`: built from the `sources.json` entries the book used.
 
 ### `dist/tc-mobile/titles/<lang>/<BOOK>.json`
@@ -742,6 +745,16 @@ from the Actions tab (`workflow_dispatch`), the release workflow does the
 same, with a read-only token:
 `gh workflow run release.yml --repo unfoldingWord/bible-passages --ref main`.
 Step 1 still applies, so the commit must be on `main`.
+
+**Consuming a release.** A consumer takes a release's **attached files**,
+not the repository's `dist/` at the tag. The attached packages say
+`"revision": "<tag>"`; the same files in the tree say `unreleased`
+(step 4), so a consumer that checks the revision against the tag refuses
+the tree's copy. Download the assets, `<BOOK>.json` and
+`titles.<lang>.<BOOK>.json`, from the release, for example
+`gh release download v0.1.0 --repo unfoldingWord/bible-passages --pattern 'TIT.json'`, and pin
+each by its SHA-256. The bytes of a published release never change
+(AGENTS.md), so that pin holds.
 
 ## Checks
 
